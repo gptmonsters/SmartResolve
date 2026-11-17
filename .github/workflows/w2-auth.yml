@@ -21,6 +21,8 @@ jobs:
       - run: |
           supabase init
           sed -i '/^\[auth\.mfa\.totp\]$/,/^\[/s/= false/= true/' supabase/config.toml
+          mkdir -p supabase/migrations
+          cp scripts/w2-auth-fixture.sql supabase/migrations/20261117000000_w2_auth_fixture.sql
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta
       - run: |
           eval "$(supabase status -o env)"

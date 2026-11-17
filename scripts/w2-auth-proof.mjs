@@ -134,3 +134,43 @@ assert.ok(verified.ok, 'TOTP verification failed')
 assert.equal(assurance(verified.data.access_token), 'aal2')
 console.log('Admin Auth fixture moved from aal1 to aal2 after TOTP verification.')
 console.log('Distinct identities, duplicate-email rejection, account routing, activation, recovery and reset isolation passed.')
+
+async function records(path, { token, seed } = {}) {
+  const key = seed ? SERVICE_ROLE_KEY : ANON_KEY
+  const response = await fetch(`${API_URL}/rest/v1/${path}`, {
+    method: seed ? 'POST' : 'GET',
+    headers: {
+      apikey: key,
+      authorization: `Bearer ${token ?? key}`,
+      'content-type': 'application/json',
+      prefer: 'return=representation',
+    },
+    body: seed ? JSON.stringify(seed) : undefined,
+  })
+  return { ok: response.ok, data: await response.json() }
+}
+
+const institutions = [{ institution_code: 'ALPHA' }, { institution_code: 'BETA' }]
+assert.ok((await records('w2_institution_records', { seed: institutions })).ok)
+assert.ok((await records('w2_accounts', { seed: [
+  { user_id: alpha.id, institution_code: 'ALPHA', requires_mfa: false },
+  { user_id: beta.id, institution_code: 'BETA', requires_mfa: false },
+  { user_id: adminId, institution_code: 'ALPHA', requires_mfa: true },
+] })).ok)
+
+const alphaSession = await login('student:ALPHA:MAT001', replacement)
+async function assertVisible(accessToken, query, expected) {
+  const result = await records(`w2_institution_records${query}`, { token: accessToken })
+  assert.ok(result.ok, 'Fixture read failed')
+  assert.deepEqual(result.data, expected)
+}
+
+assert.ok(!(await records('w2_institution_records')).ok, 'Anonymous read was granted')
+await assertVisible(alphaSession.access_token, '', [institutions[0]])
+await assertVisible(betaSession.access_token, '', [institutions[1]])
+await assertVisible(alphaSession.access_token, '?institution_code=eq.BETA', [])
+await assertVisible(betaSession.access_token, '?institution_code=eq.ALPHA', [])
+await assertVisible(token, '', [])
+await assertVisible(verified.data.access_token, '', [institutions[0]])
+await assertVisible(verified.data.access_token, '?institution_code=eq.BETA', [])
+console.log('Database denies cross-school reads and requires aal2 for admin fixture access.')
