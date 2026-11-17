@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = process.env
 assert.ok(API_URL && ANON_KEY && SERVICE_ROLE_KEY, 'Local Supabase configuration is missing')
@@ -93,4 +93,44 @@ assert.equal((await login(`staff:BETA:${beta.email}`, beta.password)).user.id, b
 const betaUser = await auth('user', { method: 'GET', token: betaSession.access_token })
 assert.ok(betaUser.ok, 'Resetting Alpha invalidated the Beta session')
 assert.equal(betaUser.data.id, beta.id)
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const bits = [...secret.replace(/=+$/, '')].map(character => {
+    const index = alphabet.indexOf(character)
+    assert.ok(index >= 0, 'Invalid base32 TOTP secret')
+    return index.toString(2).padStart(5, '0')
+  }).join('')
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map(byte => Number.parseInt(byte, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
+  const digest = createHmac('sha1', key).update(counter).digest()
+  const offset = digest[digest.length - 1] & 0x0f
+  const number = digest.readUInt32BE(offset) & 0x7fffffff
+  return String(number % 1_000_000).padStart(6, '0')
+}
+
+function assurance(token) {
+  return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).aal
+}
+
+const adminAddress = email()
+const adminPassword = password()
+const adminId = await activate(adminAddress, adminPassword)
+const session = await signIn(adminAddress, adminPassword)
+assert.ok(session.ok, 'Admin password sign-in failed')
+assert.equal(session.data.user.id, adminId)
+const token = session.data.access_token
+assert.equal(assurance(token), 'aal1')
+const enrollment = await auth('factors', { token, body: { factor_type: 'totp' } })
+assert.ok(enrollment.ok, 'TOTP enrollment failed')
+const factor = enrollment.data
+const challenge = await auth(`factors/${factor.id}/challenge`, { token })
+assert.ok(challenge.ok, 'TOTP challenge failed')
+const verified = await auth(`factors/${factor.id}/verify`, {
+  token,
+  body: { challenge_id: challenge.data.id, code: totp(factor.totp.secret) },
+})
+assert.ok(verified.ok, 'TOTP verification failed')
+assert.equal(assurance(verified.data.access_token), 'aal2')
+console.log('Admin Auth fixture moved from aal1 to aal2 after TOTP verification.')
 console.log('Distinct identities, duplicate-email rejection, account routing, activation, recovery and reset isolation passed.')
