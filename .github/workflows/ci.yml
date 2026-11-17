@@ -15,13 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: npm install --package-lock-only --ignore-scripts
-        if: ${{ hashFiles('package-lock.json') == '' }}
+          cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: w1-lockfile
-          path: package-lock.json
