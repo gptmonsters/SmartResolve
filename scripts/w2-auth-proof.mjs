@@ -124,7 +124,7 @@ assert.equal(assurance(token), 'aal1')
 const enrollment = await auth('factors', { token, body: { factor_type: 'totp' } })
 assert.ok(enrollment.ok, 'TOTP enrollment failed')
 const factor = enrollment.data
-const challenge = await auth(`factors/${factor.id}/challenge`, { token })
+const challenge = await auth(`factors/${factor.id}/challenge`, { token, body: {} })
 assert.ok(challenge.ok, 'TOTP challenge failed')
 const verified = await auth(`factors/${factor.id}/verify`, {
   token,

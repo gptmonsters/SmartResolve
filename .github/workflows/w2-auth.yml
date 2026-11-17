@@ -20,6 +20,7 @@ jobs:
           version: 2.81.3
       - run: |
           supabase init
+          sed -i '/^\[auth\.mfa\.totp\]$/,/^\[/s/= false/= true/' supabase/config.toml
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta
       - run: |
           eval "$(supabase status -o env)"
