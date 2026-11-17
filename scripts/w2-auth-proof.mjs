@@ -174,3 +174,44 @@ await assertVisible(token, '', [])
 await assertVisible(verified.data.access_token, '', [institutions[0]])
 await assertVisible(verified.data.access_token, '?institution_code=eq.BETA', [])
 console.log('Database denies cross-school reads and requires aal2 for admin fixture access.')
+
+const mailpit = 'http://127.0.0.1:54324'
+
+async function emailToken(address, type) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const response = await fetch(`${mailpit}/api/v1/messages`)
+    assert.ok(response.ok, 'Local test inbox unavailable')
+    const { messages } = await response.json()
+    for (const message of messages ?? []) {
+      if (!message.To.some(recipient => recipient.Address === address)) continue
+      const detail = await fetch(`${mailpit}/api/v1/message/${message.ID}`)
+      assert.ok(detail.ok, 'Could not read test email')
+      const { HTML, Text } = await detail.json()
+      const body = `${HTML ?? ''}\n${Text ?? ''}`.replaceAll('&amp;', '&').replaceAll('&#x3D;', '=')
+      for (const match of body.matchAll(/https?:\/\/[^\s"'<>]+/g)) {
+        const url = new URL(match[0])
+        if (url.origin !== API_URL || url.pathname !== '/auth/v1/verify') continue
+        if (url.searchParams.get('type') === type) {
+          const token = url.searchParams.get('token')
+          assert.ok(token, 'Test email missing verification token')
+          return token
+        }
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 500))
+  }
+  assert.fail(`No ${type} message arrived in the local inbox`)
+}
+
+const mailboxAddress = email()
+const mailboxPassword = password()
+assert.ok((await auth('signup', {
+  body: { email: mailboxAddress, password: mailboxPassword },
+})).ok, 'Mailbox fixture signup failed')
+const signupToken = await emailToken(mailboxAddress, 'signup')
+assert.ok((await verify('signup', signupToken)).ok, 'Email confirmation failed')
+assert.ok((await signIn(mailboxAddress, mailboxPassword)).ok, 'Confirmed inbox user could not sign in')
+assert.ok((await auth('recover', { body: { email: mailboxAddress } })).ok, 'Recovery request failed')
+const resetToken = await emailToken(mailboxAddress, 'recovery')
+assert.ok((await verify('recovery', resetToken)).ok, 'Recovery email verification failed')
+console.log('Activation and recovery emails arrived in the isolated inbox and their tokens verified.')
