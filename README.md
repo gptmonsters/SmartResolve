@@ -1,0 +1,2 @@
+# SmartResolve
+Student Report software 
