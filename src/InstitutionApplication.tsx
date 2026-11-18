@@ -50,6 +50,8 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
   const [assured, setAssured] = useState(false)
   const [management, setManagement] = useState(false)
   const [activated, setActivated] = useState(false)
+  const [enrollmentRole, setEnrollmentRole] = useState('student')
+  const [signedInEmail, setSignedInEmail] = useState('')
   const loadManagement = useCallback(() => applicationRequest('management', token), [token])
 
   async function loadWorkspace(accessToken: string) {
@@ -145,6 +147,14 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
       await loadWorkspace(token)
       setStatus(action === 'activate' ? 'First Admin account activated.' : 'Change saved.')
     } catch (error) {
+      if (action === 'activate-enrollment' && error instanceof Error) {
+        setStatus(error.cause === 403
+          ? 'Activation is unavailable. Sign in with the exact email your school registered, then check the school code and matric number.'
+          : error.cause === 401
+            ? 'Your session expired. Sign in again with the email your school registered.'
+            : 'Could not activate your account. Check the school code and required fields.')
+        return
+      }
       setStatus(action === 'schedule-suspension' && error instanceof Error && error.cause === 400
         ? 'The schedule was rejected. Choose a future date and time and include a reason.'
         : 'This operation could not be completed for your account.')
@@ -168,6 +178,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
       }
       const session = await request('/auth/v1/token?grant_type=password', JSON.stringify(login))
       setToken(session.access_token)
+      setSignedInEmail(session.user?.email ?? '')
       try {
         if (reviewer) await startMfa(session.access_token)
         else await loadWorkspace(session.access_token)
@@ -204,7 +215,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
   return <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
-      <h2>{creatingAccount ? 'Create an applicant account' : reviewer ? 'Platform reviewer sign-in' : enrollment ? 'Sign in to activate your account' : 'Sign in as an applicant'}</h2>
+      <h2>{creatingAccount ? (enrollment ? 'Create your institution account' : 'Create an applicant account') : reviewer ? 'Platform reviewer sign-in' : enrollment ? 'Sign in to activate your account' : 'Sign in as an applicant'}</h2>
       <form onSubmit={authenticate} key={String(creatingAccount)}>
         <label>Official contact email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Password<input name="password" type="password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} minLength={8} required /></label>
@@ -214,7 +225,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
       {!reviewer && <button type="button" className="link" disabled={busy} onClick={() => {
         setStatus('')
         setCreatingAccount(value => !value)
-      }}>{creatingAccount ? 'I already have an applicant account' : 'Create an applicant account'}</button>}
+      }}>{creatingAccount ? 'I already have an applicant account' : (enrollment ? 'Create your institution account' : 'Create an applicant account')}</button>}
     </> : <>
       <button type="button" className="link" disabled={busy} onClick={() => {
         setToken('')
@@ -222,6 +233,8 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
         setInstitutions([])
         setManagement(false)
         setActivated(false)
+        setSignedInEmail('')
+        setEnrollmentRole('student')
         setAssured(false)
         setChallenge(null)
         setStatus('')
@@ -241,10 +254,14 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
         event.preventDefault()
         void handleAction('activate-enrollment', new FormData(event.currentTarget))
       }}>
+        {signedInEmail && <p>Signed in as <strong>{signedInEmail}</strong>. This email must match the one registered by your school.</p>}
+        <label>Account type<select value={enrollmentRole} disabled={busy || challenge !== null} onChange={event => setEnrollmentRole(event.target.value)}>
+          <option value="student">Student</option><option value="officer">Complaints Officer</option><option value="admin">Institution Admin</option>
+        </select></label>
         <label>School code<input name="schoolCode" minLength={2} maxLength={16} required /></label>
-        <label>Matric number (students only)<input name="matric" maxLength={80} /></label>
-        <button className="public-button" disabled={busy || challenge !== null}>Activate account</button>
-        {!assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator (admins)</button>}
+        {enrollmentRole === 'student' && <label>Matric number<input name="matric" maxLength={80} required /></label>}
+        {enrollmentRole === 'admin' && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator</button>}
+        <button className="public-button" disabled={busy || challenge !== null || (enrollmentRole === 'admin' && !assured)}>Activate account</button>
       </form>}
       {!reviewer && !enrollment && !management && <button type="button" className="public-button" disabled={busy || challenge !== null}
         onClick={() => {
