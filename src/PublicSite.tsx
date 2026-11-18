@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { InstitutionApplication } from './InstitutionApplication'
+import { InstitutionApplication, ReviewerRecovery } from './InstitutionApplication'
 
-type PublicRoute = 'home' | 'sign-in' | 'activate' | 'recover' | 'institutions' | 'platform-review' | 'preview'
+type PublicRoute = 'home' | 'sign-in' | 'activate' | 'recover' | 'institutions' | 'platform-review' | 'reviewer-forgot' | 'reviewer-reset' | 'preview'
 
 function currentRoute(): PublicRoute {
   switch (window.location.hash) {
     case '#sign-in': return 'sign-in'
     case '#activate': return 'activate'
     case '#recover': return 'recover'
+    case '#reviewer-forgot': return 'reviewer-forgot'
+    case '#reviewer-reset': return 'reviewer-reset'
     case '#platform-review': return 'platform-review'
     case '#institutions': return 'institutions'
     case '#preview': return 'preview'
@@ -82,6 +84,8 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
         <p className="public-state">Password recovery is unavailable in this preview.</p>
         <a href="#sign-in">Back to sign in</a>
       </section>}
+      {route === 'reviewer-forgot' && <section className="public-card"><h1>Reset your reviewer password</h1><ReviewerRecovery key="request" reset={false} /></section>}
+      {route === 'reviewer-reset' && <section className="public-card"><h1>Choose a new password</h1><ReviewerRecovery key="reset" reset /></section>}
       {route === 'platform-review' && <section className="public-card"><h1>Platform review</h1><InstitutionApplication key="review" reviewer /></section>}
       {route === 'institutions' && <section className="public-card">
         <h1>SmartResolve for institutions</h1>

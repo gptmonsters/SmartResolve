@@ -17,11 +17,11 @@ type MfaChallenge = { factorId: string; challengeId: string; secret?: string }
 type Factor = { id: string; status: string; factor_type: string }
 const types = [['primary','Primary school'],['secondary','Secondary school'],['college','College'],['polytechnic','Polytechnic'],['university','University']]
 
-async function request(path: string, body: BodyInit, token?: string) {
+async function request(path: string, body: BodyInit, token?: string, method = 'POST') {
   const headers = new Headers({ apikey: key ?? '' })
   if (token) headers.set('authorization', 'Bearer ' + token)
   if (typeof body === 'string') headers.set('content-type', 'application/json')
-  const response = await fetch(endpoint + path, { method: 'POST', headers, body })
+  const response = await fetch(endpoint + path, { method, headers, body })
   if (!response.ok) throw new Error('Request failed')
   return response.json()
 }
@@ -164,6 +164,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
         <label>Password<input name="password" type="password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} minLength={8} required /></label>
         <button className="public-button" disabled={busy}>{creatingAccount ? 'Create account' : 'Sign in'}</button>
       </form>
+      {reviewer && <a href="#reviewer-forgot">Forgot password?</a>}
       {!reviewer && <button type="button" className="link" disabled={busy} onClick={() => {
         setStatus('')
         setCreatingAccount(value => !value)
@@ -230,3 +231,91 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
     </>}
   </div>
 }
+
+const recoveryStorageKey = 'smartresolve-reviewer-recovery'
+const recoveryPage = window.location.origin + '/?reviewer-recovery=1'
+const recoveryQuery = new URLSearchParams(window.location.search)
+const recoveryCallback = recoveryQuery.get('reviewer-recovery') === '1' || (
+  recoveryQuery.has('code') && localStorage.getItem(recoveryStorageKey) !== null
+)
+const recoveryCode = recoveryCallback ? recoveryQuery.get('code') : null
+
+export function ReviewerRecovery({ reset }: { reset: boolean }) {
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [complete, setComplete] = useState(false)
+  const [recoveryToken, setRecoveryToken] = useState('')
+  const [retry, setRetry] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setBusy(true)
+    setMessage('')
+    try {
+      if (!reset) {
+        const verifier = [...crypto.getRandomValues(new Uint8Array(32))].map(byte => byte.toString(16).padStart(2, '0')).join('')
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
+        const challenge = btoa(String.fromCharCode(...hash)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+        localStorage.setItem(recoveryStorageKey, JSON.stringify({ verifier, expires: Date.now() + 30 * 60 * 1000 }))
+        await request('/auth/v1/recover?redirect_to=' + encodeURIComponent(recoveryPage), JSON.stringify({
+          email: String(form.get('email')).trim(), code_challenge: challenge, code_challenge_method: 's256',
+        }))
+        setMessage('If a reviewer account exists, a reset link will arrive by email. Open it in this browser.')
+        setComplete(true)
+        return
+      }
+      const password = String(form.get('password'))
+      if (password !== String(form.get('confirm'))) {
+        setMessage('The passwords do not match.')
+        return
+      }
+
+      let accessToken = recoveryToken
+      if (!accessToken) {
+        const pending = JSON.parse(localStorage.getItem(recoveryStorageKey) ?? 'null')
+        if (!recoveryCode || typeof pending?.verifier !== 'string' || pending.expires <= Date.now()) {
+          setRetry(true)
+          setMessage('This link is unavailable or was opened in a different browser. Request a new reset link.')
+          return
+        }
+        const session = await request('/auth/v1/token?grant_type=pkce', JSON.stringify({
+          auth_code: recoveryCode, code_verifier: pending.verifier,
+        }))
+        accessToken = session.access_token
+        setRecoveryToken(accessToken)
+        localStorage.removeItem(recoveryStorageKey)
+        window.history.replaceState(null, '', '/#reviewer-reset')
+      }
+      await request('/auth/v1/user', JSON.stringify({ password }), accessToken, 'PUT')
+      await fetch(endpoint + '/auth/v1/logout?scope=global', {
+        method: 'POST', headers: { apikey: key ?? '', authorization: 'Bearer ' + accessToken },
+      }).catch(() => undefined)
+      setRecoveryToken('')
+      setComplete(true)
+      setMessage('Password updated. Sign in again with your new password.')
+    } catch {
+      setMessage(reset
+        ? 'The password could not be updated. If the link expired, request a new one.'
+        : 'The reset request could not be sent. Wait a moment, then try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!endpoint || !key) return <p className="public-state">Password recovery is unavailable in this environment.</p>
+  return <div className="application-flow">
+    {message && <p className="public-state" role="status">{message}</p>}
+    {!complete && !retry && <form onSubmit={submit}>
+      {reset ? <>
+        <label>New password<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
+        <label>Confirm new password<input name="confirm" type="password" minLength={8} autoComplete="new-password" required /></label>
+      </> : <label>Reviewer email<input name="email" type="email" autoComplete="email" required /></label>}
+      <button className="public-button" disabled={busy}>{reset ? 'Update password' : 'Send reset link'}</button>
+    </form>}
+    {reset && !complete && <a href="/#reviewer-forgot">Request a new reset link</a>}
+    <a href="/#platform-review">Back to Platform Review</a>
+  </div>
+}
+
+if (recoveryCallback) window.history.replaceState(null, '', '/#reviewer-reset')
