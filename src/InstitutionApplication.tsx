@@ -207,6 +207,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
       {challenge && <form onSubmit={verifyMfa}>
         <h2>Verify your authenticator</h2>
         {challenge.secret && <p>Add this setup key to your authenticator app: <code>{challenge.secret}</code></p>}
+        {!challenge.pending && <p>Open your authenticator app and enter the current six-digit code for this SmartResolve account.</p>}
         {challenge.pending && !challenge.secret && <p>Continue setup using the SmartResolve entry already in your authenticator app.</p>}
         <label>Authenticator code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>
         <button className="public-button" disabled={busy}>Verify code</button>
@@ -242,7 +243,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
               const form = new FormData()
               form.set('applicationId', item.id)
               void handleAction('activate', form)
-            }}>{assured ? 'Activate First Admin' : 'Set up First Admin MFA'}</button>}
+            }}>{assured ? 'Activate First Admin' : 'Verify with authenticator'}</button>}
         </article>)}
       </section>}
       {reviewer && assured && <section><h2>Institution directory</h2>
