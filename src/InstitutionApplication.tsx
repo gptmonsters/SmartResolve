@@ -13,17 +13,17 @@ type Application = {
   institution_admin_activations?: { consumed_at: string | null } | null
 }
 type Institution = { id: string; name: string; code: string; active: boolean }
-type MfaChallenge = { factorId: string; challengeId: string; secret?: string }
-type Factor = { id: string; status: string; factor_type: string }
+type MfaChallenge = { factorId: string; challengeId: string; secret?: string; pending: boolean }
+type Factor = { id: string; status: string; factor_type: string; friendly_name?: string }
 const types = [['primary','Primary school'],['secondary','Secondary school'],['college','College'],['polytechnic','Polytechnic'],['university','University']]
 
-async function request(path: string, body: BodyInit, token?: string, method = 'POST') {
+async function request(path: string, body: BodyInit | undefined, token?: string, method = 'POST') {
   const headers = new Headers({ apikey: key ?? '' })
   if (token) headers.set('authorization', 'Bearer ' + token)
   if (typeof body === 'string') headers.set('content-type', 'application/json')
   const response = await fetch(endpoint + path, { method, headers, body })
   if (!response.ok) throw new Error('Request failed', { cause: response.status })
-  return response.json()
+  return response.status === 204 ? null : response.json()
 }
 
 async function applicationRequest(action: string, token: string, form = new FormData()) {
@@ -47,19 +47,37 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
     if (reviewer) setInstitutions((await applicationRequest('directory', accessToken)).institutions)
   }
 
-  async function startMfa(accessToken: string) {
+  async function startMfa(accessToken: string, restart = false) {
     const result = await fetch(endpoint + '/auth/v1/user', {
       headers: { apikey: key ?? '', authorization: 'Bearer ' + accessToken },
     })
     if (!result.ok) throw new Error('Could not load authenticator')
     const user: { factors?: Factor[] } = await result.json()
-    const factor = user.factors?.find(item => item.factor_type === 'totp' && item.status === 'verified')
+    const verified = user.factors?.find(item => item.factor_type === 'totp' && item.status === 'verified')
+    let pending = user.factors?.find(item => item.factor_type === 'totp' && item.status === 'unverified' && item.friendly_name === 'SmartResolve')
+    if (restart && !verified && pending) {
+      await request('/auth/v1/factors/' + pending.id, undefined, accessToken, 'DELETE')
+      pending = undefined
+    }
+    const factor = verified ?? pending
     const enrollment = factor ? null : await request('/auth/v1/factors', JSON.stringify({
       factor_type: 'totp', friendly_name: 'SmartResolve',
     }), accessToken)
     const factorId = factor?.id ?? enrollment.id
     const next = await request('/auth/v1/factors/' + factorId + '/challenge', '{}', accessToken)
-    setChallenge({ factorId, challengeId: next.id, secret: enrollment?.totp?.secret })
+    setChallenge({ factorId, challengeId: next.id, secret: enrollment?.totp?.secret, pending: !verified })
+  }
+
+  async function restartMfa() {
+    setBusy(true)
+    setStatus('')
+    try {
+      await startMfa(token, true)
+    } catch {
+      setStatus('Could not restart authenticator setup. Sign in again and retry.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function verifyMfa(event: FormEvent<HTMLFormElement>) {
@@ -75,9 +93,17 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
       setToken(response.access_token)
       setAssured(true)
       setChallenge(null)
-      await loadWorkspace(response.access_token)
+      try {
+        await loadWorkspace(response.access_token)
+      } catch (error) {
+        setApplications([])
+        setInstitutions([])
+        setStatus(error instanceof Error && error.cause === 403 && reviewer
+          ? 'Authenticator verified. This account does not have Platform Reviewer access.'
+          : 'Authenticator verified, but the workspace could not be loaded. Sign in again to retry.')
+      }
     } catch {
-      setStatus('Could not verify the code or load the workspace. Start a new challenge if the code expired.')
+      setStatus('Could not verify the authenticator code. Use the current code from your app.')
     } finally {
       setBusy(false)
     }
@@ -126,7 +152,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
         if (reviewer) await startMfa(session.access_token)
         else await loadWorkspace(session.access_token)
       } catch {
-        setStatus('Signed in, but application status could not be loaded. Try signing in again.')
+        setStatus(reviewer ? 'Signed in, but the authenticator challenge could not start. Try starting it again.' : 'Signed in, but application status could not be loaded. Try signing in again.')
       }
     } catch {
       setStatus(creatingAccount ? 'Account creation could not be completed.' : 'Sign-in could not be completed. Check your email verification and password.')
@@ -181,10 +207,12 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
       {challenge && <form onSubmit={verifyMfa}>
         <h2>Verify your authenticator</h2>
         {challenge.secret && <p>Add this setup key to your authenticator app: <code>{challenge.secret}</code></p>}
+        {challenge.pending && !challenge.secret && <p>Continue setup using the SmartResolve entry already in your authenticator app.</p>}
         <label>Authenticator code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>
         <button className="public-button" disabled={busy}>Verify code</button>
+        {challenge.pending && <button type="button" className="link" disabled={busy} onClick={() => void restartMfa()}>Set up a new authenticator key</button>}
       </form>}
-      {reviewer && !assured && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
+      {reviewer && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
       {(!reviewer || assured) && <section>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
