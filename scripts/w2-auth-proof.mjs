@@ -190,7 +190,8 @@ async function emailToken(address, type) {
       const body = `${HTML ?? ''}\n${Text ?? ''}`.replaceAll('&amp;', '&').replaceAll('&#x3D;', '=')
       for (const match of body.matchAll(/https?:\/\/[^\s"'<>]+/g)) {
         const url = new URL(match[0])
-        if (url.origin !== API_URL || url.pathname !== '/auth/v1/verify') continue
+        if (!['127.0.0.1', 'localhost'].includes(url.hostname)) continue
+        if (url.port !== new URL(API_URL).port || url.pathname !== '/auth/v1/verify') continue
         if (url.searchParams.get('type') === type) {
           const token = url.searchParams.get('token')
           assert.ok(token, 'Test email missing verification token')
@@ -211,6 +212,7 @@ assert.ok((await auth('signup', {
 const signupToken = await emailToken(mailboxAddress, 'signup')
 assert.ok((await verify('signup', signupToken)).ok, 'Email confirmation failed')
 assert.ok((await signIn(mailboxAddress, mailboxPassword)).ok, 'Confirmed inbox user could not sign in')
+await new Promise(resolve => setTimeout(resolve, 1100))
 assert.ok((await auth('recover', { body: { email: mailboxAddress } })).ok, 'Recovery request failed')
 const resetToken = await emailToken(mailboxAddress, 'recovery')
 assert.ok((await verify('recovery', resetToken)).ok, 'Recovery email verification failed')
