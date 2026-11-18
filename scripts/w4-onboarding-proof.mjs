@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import { createHmac, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import { Buffer, File } from 'node:buffer'
+import { env } from 'node:process'
+import { setTimeout as delay } from 'node:timers/promises'
+import { URL } from 'node:url'
 
-const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = process.env
+const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = env
 assert.equal(new URL(API_URL).hostname, '127.0.0.1')
 const functionPath = '/functions/v1/institution-onboarding'
 
@@ -11,14 +15,14 @@ async function call(path, { token, json, form, admin = false, method = 'POST' } 
   const headers = { apikey: key }
   if (token || admin) headers.authorization = 'Bearer ' + (token ?? key)
   if (json) headers['content-type'] = 'application/json'
-  const response = await fetch(API_URL + path, {
+  const response = await globalThis.fetch(API_URL + path, {
     method, headers, body: json ? JSON.stringify(json) : form,
   })
   return { status: response.status, data: await response.json().catch(() => null) }
 }
 
 async function action(token, action, fields = {}) {
-  const form = new FormData()
+  const form = new globalThis.FormData()
   form.set('action', action)
   for (const [name, value] of Object.entries(fields)) form.set(name, value)
   return call(functionPath, { token, form })
@@ -67,7 +71,7 @@ for (let attempt = 0; attempt < 30; attempt++) {
     ready = true
     break
   }
-  await new Promise(resolve => setTimeout(resolve, 1000))
+  await delay(1000)
 }
 assert.ok(ready, 'Local Edge Function did not start')
 
@@ -98,7 +102,7 @@ const signed = await action(reviewerToken, 'evidence', { applicationId })
 assert.equal(signed.status, 200)
 const storageUrl = new URL(signed.data.url)
 assert.match(storageUrl.pathname, /^\/storage\/v1\/object\/sign\/institution-evidence\//)
-const proof = await fetch(API_URL + storageUrl.pathname + storageUrl.search)
+const proof = await globalThis.fetch(API_URL + storageUrl.pathname + storageUrl.search)
 assert.equal(proof.status, 200)
 assert.match(await proof.text(), /^%PDF-/)
 
@@ -113,4 +117,4 @@ assert.equal((await action(applicant.token, 'activate', { applicationId })).stat
 assert.equal((await action(applicantToken, 'activate', { applicationId })).status, 200)
 assert.equal((await action(applicantToken, 'activate', { applicationId })).status, 400)
 assert.equal((await action(reviewerToken, 'directory')).data.institutions[0].active, true)
-console.log('Application, private evidence, platform review, school code, and MFA activation passed.')
+globalThis.console.log('Application, private evidence, platform review, school code, and MFA activation passed.')
