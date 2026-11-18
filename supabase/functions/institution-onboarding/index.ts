@@ -33,7 +33,7 @@ function id(form: FormData, name: string): string {
   return value
 }
 
-async function boundedForm(request: Request): Promise<FormData> {
+async function boundedForm(request: Request, limit = maxEvidenceBytes + 64 * 1024): Promise<FormData> {
   if (!request.body) throw new RequestError(400, 'Request body required.')
   const reader = request.body.getReader()
   const chunks: Uint8Array<ArrayBuffer>[] = []
@@ -43,7 +43,7 @@ async function boundedForm(request: Request): Promise<FormData> {
       const { done, value } = await reader.read()
       if (done) break
       size += value.byteLength
-      if (size > maxEvidenceBytes + 64 * 1024) {
+      if (size > limit) {
         await reader.cancel()
         throw new RequestError(413, 'The request is too large.')
       }
@@ -124,6 +124,34 @@ function requireMfa(token: string) {
   throw new RequestError(403, 'Complete multi-factor authentication first.')
 }
 
+async function signInInstitution(form: FormData) {
+  const code = form.get('schoolCode')
+  const identifier = form.get('identifier')
+  const password = form.get('password')
+  const role = form.get('kind')
+  const rejected = () => new RequestError(401, 'Check your school code, credentials and account activation.')
+  if (typeof code !== 'string' || !/^[A-Za-z0-9]{2,16}$/.test(code.trim()) ||
+      typeof identifier !== 'string' || !identifier.trim() || identifier.length > 254 ||
+      typeof password !== 'string' || !password || password.length > 1024 ||
+      (role !== 'student' && role !== 'staff')) throw rejected()
+
+  const account = await rpc('resolve_institution_login', {
+    p_school_code: code, p_identifier: identifier, p_student: role === 'student',
+  })
+  const match = account.length === 1 ? account[0] : null
+  if (!match) throw rejected()
+
+  const login = await fetch(supabaseUrl + '/auth/v1/token?grant_type=password', {
+    method: 'POST',
+    headers: { apikey: publicKey!, 'content-type': 'application/json' },
+    body: JSON.stringify({ email: match.email, password }),
+  })
+  if (!login.ok) throw rejected()
+  const session = await login.json()
+  if (session.user?.id !== match.auth_user_id || !session.access_token) throw rejected()
+  return { access_token: session.access_token, role: match.role }
+}
+
 Deno.serve(async request => {
   const origin = request.headers.get('origin')
   const headers = new Headers({ vary: 'Origin', 'cache-control': 'no-store' })
@@ -140,7 +168,13 @@ Deno.serve(async request => {
 
   try {
     const token = request.headers.get('authorization')?.match(/^Bearer ([^ ]+)$/i)?.[1]
-    if (!token) throw new RequestError(401, 'Sign in first.')
+    if (!token) {
+      if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
+        const form = await boundedForm(request, 8192)
+        if (form.get('action') === 'institution-sign-in') return result(await signInInstitution(form))
+      }
+      throw new RequestError(401, 'Sign in first.')
+    }
     const auth = await fetch(supabaseUrl + '/auth/v1/user', {
       headers: { apikey: publicKey, authorization: 'Bearer ' + token },
     })

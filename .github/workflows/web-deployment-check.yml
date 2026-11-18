@@ -1,0 +1,30 @@
+name: Main Web deployment check
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/web-deployment-check.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --prefix "$RUNNER_TEMP/smartresolve-browser" --no-audit --no-fund playwright@1.57.0
+      - run: '"$RUNNER_TEMP/smartresolve-browser/node_modules/.bin/playwright" install --with-deps chromium'
+      - run: npm ci && npm run build && (npm run preview -- --host 127.0.0.1 > /tmp/smartresolve-preview.log 2>&1 &)
+        if: github.event_name == 'pull_request'
+        env:
+          VITE_SUPABASE_URL: https://tpwcopgahxfmrjohdifi.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR
+      - name: Check desktop and mobile public routes
+        env:
+          CHECK_URL: ${{ github.event_name == 'push' && 'https://smart-resolve-omega.vercel.app' || 'http://127.0.0.1:4173' }}
+        run: node scripts/check-web-deployment.mjs
