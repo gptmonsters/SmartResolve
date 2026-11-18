@@ -37,7 +37,7 @@ async function provision() {
   assert.equal(created.status, 200)
   const signIn = await call('/auth/v1/token?grant_type=password', { json: { email, password } })
   assert.equal(signIn.status, 200)
-  return { id: created.data.id, token: signIn.data.access_token }
+  return { id: created.data.id, token: signIn.data.access_token, email, password }
 }
 
 function totp(secret) {
@@ -51,9 +51,17 @@ function totp(secret) {
   return String(result % 1_000_000).padStart(6, '0')
 }
 
-async function mfa(token) {
-  const enrolled = await call('/auth/v1/factors', { token, json: { factor_type: 'totp' } })
+async function mfa(token, signInAgain) {
+  const enrolled = await call('/auth/v1/factors', { token, json: { factor_type: 'totp', friendly_name: 'SmartResolve' } })
   assert.ok(enrolled.status >= 200 && enrolled.status < 300)
+  if (signInAgain) {
+    const session = await call('/auth/v1/token?grant_type=password', { json: signInAgain })
+    assert.equal(session.status, 200)
+    token = session.data.access_token
+    const profile = await call('/auth/v1/user', { token, method: 'GET' })
+    assert.equal(profile.status, 200)
+    assert.ok(profile.data.factors?.some(factor => factor.id === enrolled.data.id && factor.status === 'unverified' && factor.friendly_name === 'SmartResolve'), 'Pending enrollment must be visible after signing in again')
+  }
   const path = '/auth/v1/factors/' + enrolled.data.id
   const challenge = await call(path + '/challenge', { token, json: {} })
   assert.equal(challenge.status, 200)
@@ -84,7 +92,7 @@ execFileSync('docker', ['exec', db, 'psql', '-U', 'postgres', '-d', 'postgres', 
   '-c', "insert into public.platform_reviewers (auth_user_id) values ('" + reviewer.id + "')"], { stdio: 'ignore' })
 
 assert.equal((await action(reviewer.token, 'applications')).status, 403)
-const reviewerToken = await mfa(reviewer.token)
+const reviewerToken = await mfa(reviewer.token, { email: reviewer.email, password: reviewer.password })
 const applicantToken = await mfa(applicant.token)
 assert.equal((await action(applicantToken, 'applications')).status, 403)
 
