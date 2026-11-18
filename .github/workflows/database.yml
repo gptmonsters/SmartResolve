@@ -5,7 +5,7 @@ on:
       - 'supabase/**'
       - '.github/workflows/database.yml'
   push:
-    branches: [w3-database-foundation]
+    branches: [w3-database-foundation, w4-institution-onboarding]
 permissions:
   contents: read
 jobs:
