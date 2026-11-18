@@ -39,7 +39,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false }: { reviewer?: boolean; enrollment?: boolean }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff' }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -52,10 +52,12 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
   const [activated, setActivated] = useState(false)
   const [enrollmentRole, setEnrollmentRole] = useState('student')
   const [signedInEmail, setSignedInEmail] = useState('')
+  const [memberRole, setMemberRole] = useState('')
+  const memberAdmin = ['admin', 'first_admin'].includes(memberRole)
   const loadManagement = useCallback(() => applicationRequest('management', token), [token])
 
   async function loadWorkspace(accessToken: string) {
-    if (enrollment) return
+    if (enrollment || memberKind) return
     const data = await applicationRequest(reviewer ? 'applications' : 'status', accessToken)
     setApplications(data.applications)
     if (reviewer) setInstitutions((await applicationRequest('directory', accessToken)).institutions)
@@ -169,6 +171,18 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
     setBusy(true)
     setStatus('')
     try {
+      if (memberKind) {
+        form.set('kind', memberKind)
+        const session = await applicationRequest('institution-sign-in', '', form)
+        setToken(session.access_token)
+        setMemberRole(session.role)
+        if (['admin', 'first_admin'].includes(session.role)) {
+          try { await startMfa(session.access_token) } catch {
+            setStatus('Signed in. Start an authenticator challenge to continue.')
+          }
+        }
+        return
+      }
       const login = { email: String(form.get('email')).trim(), password: String(form.get('password')) }
       if (creatingAccount) {
         await request('/auth/v1/signup?redirect_to=' + encodeURIComponent(window.location.origin + (enrollment ? '/?enrollment-confirmed=1' : '/')), JSON.stringify(login))
@@ -186,7 +200,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
         setStatus(reviewer ? 'Signed in, but the authenticator challenge could not start. Try starting it again.' : 'Signed in, but application status could not be loaded. Try signing in again.')
       }
     } catch {
-      setStatus(creatingAccount ? 'Account creation could not be completed.' : 'Sign-in could not be completed. Check your email verification and password.')
+      setStatus(memberKind ? 'Sign-in failed. Check your school code, credentials and account activation.' : creatingAccount ? 'Account creation could not be completed.' : 'Sign-in could not be completed. Check your email verification and password.')
     } finally {
       setBusy(false)
     }
@@ -215,14 +229,19 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
   return <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
-      <h2>{creatingAccount ? (enrollment ? 'Create your institution account' : 'Create an applicant account') : reviewer ? 'Platform reviewer sign-in' : enrollment ? 'Sign in to activate your account' : 'Sign in as an applicant'}</h2>
+      {!memberKind && <h2>{creatingAccount ? (enrollment ? 'Create your institution account' : 'Create an applicant account') : reviewer ? 'Platform reviewer sign-in' : enrollment ? 'Sign in to activate your account' : 'Sign in as an applicant'}</h2>}
       <form onSubmit={authenticate} key={String(creatingAccount)}>
-        <label>Official contact email<input name="email" type="email" autoComplete="email" required /></label>
+        {memberKind ? <>
+          <label>School code<input name="schoolCode" minLength={2} maxLength={16} required /></label>
+          <label>{memberKind === 'student' ? 'Matric number' : 'Verified school email'}
+            <input name="identifier" type={memberKind === 'student' ? 'text' : 'email'} autoComplete="username" maxLength={memberKind === 'student' ? 80 : 254} required />
+          </label>
+        </> : <label>Official contact email<input name="email" type="email" autoComplete="email" required /></label>}
         <label>Password<input name="password" type="password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} minLength={8} required /></label>
         <button className="public-button" disabled={busy}>{creatingAccount ? 'Create account' : 'Sign in'}</button>
       </form>
       {reviewer && <a href="#reviewer-forgot">Forgot password?</a>}
-      {!reviewer && <button type="button" className="link" disabled={busy} onClick={() => {
+      {!reviewer && !memberKind && <button type="button" className="link" disabled={busy} onClick={() => {
         setStatus('')
         setCreatingAccount(value => !value)
       }}>{creatingAccount ? 'I already have an applicant account' : (enrollment ? 'Create your institution account' : 'Create an applicant account')}</button>}
@@ -234,6 +253,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
         setManagement(false)
         setActivated(false)
         setSignedInEmail('')
+        setMemberRole('')
         setEnrollmentRole('student')
         setAssured(false)
         setChallenge(null)
@@ -250,6 +270,8 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
       </form>}
       {reviewer && busy && !assured && !challenge && <p className="public-state" role="status">Checking reviewer access…</p>}
       {reviewer && !busy && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
+      {memberKind && (!memberAdmin || assured) && <p className="public-state" role="status">Signed in to your institution account.</p>}
+      {memberKind && memberAdmin && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator</button>}
       {enrollment && !activated && <form onSubmit={event => {
         event.preventDefault()
         void handleAction('activate-enrollment', new FormData(event.currentTarget))
@@ -263,14 +285,14 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
         {enrollmentRole === 'admin' && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator</button>}
         <button className="public-button" disabled={busy || challenge !== null || (enrollmentRole === 'admin' && !assured)}>Activate account</button>
       </form>}
-      {!reviewer && !enrollment && !management && <button type="button" className="public-button" disabled={busy || challenge !== null}
+      {!reviewer && !enrollment && (!memberKind || memberAdmin) && !management && <button type="button" className="public-button" disabled={busy || challenge !== null}
         onClick={() => {
           if (assured) setManagement(true)
           else void handleAction('mfa', new FormData())
         }}>{assured ? 'Manage institution accounts' : 'Verify with authenticator to manage accounts'}</button>}
       {management && assured && <InstitutionManager load={loadManagement}
         change={(action, form) => applicationRequest(action, token, form)} />}
-      {!enrollment && (!reviewer || assured) && <section>
+      {!memberKind && !enrollment && (!reviewer || assured) && <section>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
         {applications.map(item => {
@@ -361,7 +383,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
           </article>
         })}
       </section>}
-      {!reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
+      {!memberKind && !reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>
         <label>Institution type<select name="type" required>{types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Location<input name="location" minLength={2} maxLength={300} required /></label>

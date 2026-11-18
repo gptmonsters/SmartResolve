@@ -67,7 +67,7 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
           <label><input type="radio" name="account" checked={account === 'staff'} onChange={() => setAccount('staff')} /> Staff or admin</label>
         </fieldset>
         <p>{account === 'student' ? 'Use your institution code, matric number, and password.' : 'Use your institution code, verified email, and password. Administrators also complete multi-factor authentication.'}</p>
-        <p className="public-state" role="status">Account sign-in is unavailable in this preview.</p>
+        <InstitutionApplication key={account} memberKind={account} />
         <div className="public-actions">
           <a href="#enrollment">Activate an institution account</a>
           <a href="#recover">Forgot password?</a>
