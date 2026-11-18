@@ -134,8 +134,10 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
       }
       await loadWorkspace(token)
       setStatus(action === 'activate' ? 'First Admin account activated.' : 'Change saved.')
-    } catch {
-      setStatus('This operation could not be completed for your account.')
+    } catch (error) {
+      setStatus(action === 'schedule-suspension' && error instanceof Error && error.cause === 400
+        ? 'The schedule was rejected. Choose a future date and time and include a reason.'
+        : 'This operation could not be completed for your account.')
     } finally {
       setBusy(false)
     }
@@ -288,8 +290,8 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
               event.preventDefault()
               const form = new FormData(event.currentTarget)
               const effectiveAt = new Date(String(form.get('effectiveAt')))
-              if (!Number.isFinite(effectiveAt.valueOf())) {
-                setStatus('Choose an effective date and time.')
+              if (!Number.isFinite(effectiveAt.valueOf()) || effectiveAt.valueOf() <= Date.now()) {
+                setStatus('Choose a date and time in the future. The form uses your device’s local time.')
                 return
               }
               form.set('effectiveAt', effectiveAt.toISOString())
