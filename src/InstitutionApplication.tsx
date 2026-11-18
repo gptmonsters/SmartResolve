@@ -22,7 +22,7 @@ async function request(path: string, body: BodyInit, token?: string, method = 'P
   if (token) headers.set('authorization', 'Bearer ' + token)
   if (typeof body === 'string') headers.set('content-type', 'application/json')
   const response = await fetch(endpoint + path, { method, headers, body })
-  if (!response.ok) throw new Error('Request failed')
+  if (!response.ok) throw new Error('Request failed', { cause: response.status })
   return response.json()
 }
 
@@ -257,10 +257,10 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
         const verifier = [...crypto.getRandomValues(new Uint8Array(32))].map(byte => byte.toString(16).padStart(2, '0')).join('')
         const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
         const challenge = btoa(String.fromCharCode(...hash)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
-        localStorage.setItem(recoveryStorageKey, JSON.stringify({ verifier, expires: Date.now() + 30 * 60 * 1000 }))
         await request('/auth/v1/recover?redirect_to=' + encodeURIComponent(recoveryPage), JSON.stringify({
           email: String(form.get('email')).trim(), code_challenge: challenge, code_challenge_method: 's256',
         }))
+        localStorage.setItem(recoveryStorageKey, JSON.stringify({ verifier, expires: Date.now() + 30 * 60 * 1000 }))
         setMessage('If a reviewer account exists, a reset link will arrive by email. Open it in this browser.')
         setComplete(true)
         return
@@ -294,7 +294,11 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
       setRecoveryToken('')
       setComplete(true)
       setMessage('Password updated. Sign in again with your new password.')
-    } catch {
+    } catch (error) {
+      if (!reset && error instanceof Error && error.cause === 429) {
+        setMessage('Supabase has reached its email sending limit. Wait before making another request. If a reset email already arrived, use that link.')
+        return
+      }
       setMessage(reset
         ? 'The password could not be updated. If the link expired, request a new one.'
         : 'The reset request could not be sent. Wait a moment, then try again.')
