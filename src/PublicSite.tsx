@@ -75,7 +75,7 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
       {route === 'activate' && <section className="public-card">
         <h1>Activate your student account</h1>
         <p>Activation uses your institution code and matric number. Your institution sends an activation link to the email on your student record.</p>
-        <p className="public-state">Account activation is unavailable in this preview.</p>
+        <a className="public-button" href="https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app/#enrollment">Continue to account activation</a>
         <a href="#sign-in">Back to sign in</a>
       </section>}
       {route === 'recover' && <section className="public-card">
