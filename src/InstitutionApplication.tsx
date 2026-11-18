@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { InstitutionManager } from './InstitutionManager'
 import type { FormEvent } from 'react'
 
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
-const developmentPreview = window.location.origin === 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app'
+const developmentPreview = ["https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app'].includes(window.location.origin)
 const endpoint = (env.VITE_SUPABASE_URL ?? (developmentPreview ? 'https://tpwcopgahxfmrjohdifi.supabase.co' : undefined))?.replace(/\/$/, '')
 const key = env.VITE_SUPABASE_PUBLISHABLE_KEY ?? (developmentPreview ? 'sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR' : undefined)
 
@@ -38,7 +39,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false }: { reviewer?: boolean }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false }: { reviewer?: boolean; enrollment?: boolean }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -47,8 +48,12 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
   const [institutions, setInstitutions] = useState<Institution[]>([])
   const [challenge, setChallenge] = useState<MfaChallenge | null>(null)
   const [assured, setAssured] = useState(false)
+  const [management, setManagement] = useState(false)
+  const [activated, setActivated] = useState(false)
+  const loadManagement = useCallback(() => applicationRequest('management', token), [token])
 
   async function loadWorkspace(accessToken: string) {
+    if (enrollment) return
     const data = await applicationRequest(reviewer ? 'applications' : 'status', accessToken)
     setApplications(data.applications)
     if (reviewer) setInstitutions((await applicationRequest('directory', accessToken)).institutions)
@@ -121,11 +126,16 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
     setBusy(true)
     setStatus('')
     try {
-      if (!assured) {
+      if (!assured && action !== 'activate-enrollment') {
         await startMfa(token)
         return
       }
       const data = await applicationRequest(action, token, form)
+      if (action === 'activate-enrollment') {
+        setActivated(true)
+        setStatus('Your institution account is activated.')
+        return
+      }
       if (action === 'evidence') {
         const url = new URL(data.url)
         if (url.origin !== endpoint) throw new Error('Unexpected evidence origin')
@@ -151,7 +161,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
     try {
       const login = { email: String(form.get('email')).trim(), password: String(form.get('password')) }
       if (creatingAccount) {
-        await request('/auth/v1/signup?redirect_to=' + encodeURIComponent(window.location.origin + '/#institutions'), JSON.stringify(login))
+        await request('/auth/v1/signup?redirect_to=' + encodeURIComponent(window.location.origin + '/'), JSON.stringify(login))
         setStatus('Check your email for a confirmation link, then return here to sign in.')
         setCreatingAccount(false)
         return
@@ -194,7 +204,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
   return <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
-      <h2>{creatingAccount ? 'Create an applicant account' : reviewer ? 'Platform reviewer sign-in' : 'Sign in as an applicant'}</h2>
+      <h2>{creatingAccount ? 'Create an applicant account' : reviewer ? 'Platform reviewer sign-in' : enrollment ? 'Sign in to activate your account' : 'Sign in as an applicant'}</h2>
       <form onSubmit={authenticate} key={String(creatingAccount)}>
         <label>Official contact email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Password<input name="password" type="password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} minLength={8} required /></label>
@@ -210,6 +220,8 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
         setToken('')
         setApplications([])
         setInstitutions([])
+        setManagement(false)
+        setActivated(false)
         setAssured(false)
         setChallenge(null)
         setStatus('')
@@ -225,7 +237,23 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
       </form>}
       {reviewer && busy && !assured && !challenge && <p className="public-state" role="status">Checking reviewer access…</p>}
       {reviewer && !busy && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
-      {(!reviewer || assured) && <section>
+      {enrollment && !activated && <form onSubmit={event => {
+        event.preventDefault()
+        void handleAction('activate-enrollment', new FormData(event.currentTarget))
+      }}>
+        <label>School code<input name="schoolCode" minLength={2} maxLength={16} required /></label>
+        <label>Matric number (students only)<input name="matric" maxLength={80} /></label>
+        <button className="public-button" disabled={busy || challenge !== null}>Activate account</button>
+        {!assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator (admins)</button>}
+      </form>}
+      {!reviewer && !enrollment && !management && <button type="button" className="public-button" disabled={busy || challenge !== null}
+        onClick={() => {
+          if (assured) setManagement(true)
+          else void handleAction('mfa', new FormData())
+        }}>{assured ? 'Manage institution accounts' : 'Verify with authenticator to manage accounts'}</button>}
+      {management && assured && <InstitutionManager load={loadManagement}
+        change={(action, form) => applicationRequest(action, token, form)} />}
+      {!enrollment && (!reviewer || assured) && <section>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
         {applications.map(item => {
@@ -316,7 +344,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
           </article>
         })}
       </section>}
-      {!reviewer && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
+      {!reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>
         <label>Institution type<select name="type" required>{types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Location<input name="location" minLength={2} maxLength={300} required /></label>

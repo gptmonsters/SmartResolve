@@ -6,6 +6,8 @@ const allowedOrigins = new Set((Deno.env.get('SMARTRESOLVE_WEB_ORIGINS') ?? '').
 // Development preview only. Additional origins require explicit environment configuration.
 allowedOrigins.add('https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app')
 
+allowedOrigins.add('https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app')
+
 const maxEvidenceBytes = 5 * 1024 * 1024
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const contentLimits = { name: 200, type: 30, location: 300, reason: 4000 } as const
@@ -108,7 +110,7 @@ async function rpc(name: string, body: Record<string, unknown>) {
     if (['23514', '23502', '22023'].includes(error.code)) throw new RequestError(400, 'The request is invalid for the current status.')
     throw new RequestError(502, 'Unable to complete the operation.')
   }
-  return response.json()
+  return response.status === 204 ? null : response.json()
 }
 
 function requireMfa(token: string) {
@@ -144,6 +146,61 @@ Deno.serve(async request => {
     if (!uuid.test(user.id) || !user.email_confirmed_at) throw new RequestError(403, 'Verify your email first.')
     const form = await boundedForm(request)
     switch (form.get('action')) {
+      case 'management': {
+        requireMfa(token)
+        const actor = await rpc('institution_account_manager', { p_user_id: user.id })
+        const scope = { institution_id: 'eq.' + actor.institution_id, limit: '100' }
+        const [enrollments, units, categories, permissions] = await Promise.all([
+          rows('institution_enrollments', { ...scope, select: 'id,full_name,email,matric,role,account_id,activated_at,expires_at', order: 'created_at.desc' }),
+          rows('organization_units', { ...scope, select: 'id,name,unit_type', archived_at: 'is.null', order: 'name.asc' }),
+          rows('complaint_categories', { ...scope, select: 'id,name', active: 'eq.true', order: 'name.asc' }),
+          actor.role === 'first_admin'
+            ? rows('institution_account_permissions', { ...scope, select: 'account_id,permission_code' })
+            : [],
+        ])
+        return result({ role: actor.role, enrollments, units, categories, permissions })
+      }
+      case 'provision': {
+        requireMfa(token)
+        const entries = form.get('entries')
+        if (typeof entries !== 'string' || entries.length > 120000) throw new RequestError(400, 'Invalid enrollment batch.')
+        let parsed: unknown
+        try { parsed = JSON.parse(entries) } catch { throw new RequestError(400, 'Invalid enrollment batch.') }
+        if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 100) throw new RequestError(400, 'Provide between 1 and 100 records.')
+        return result({ count: await rpc('provision_institution_enrollments', { p_user_id: user.id, p_entries: parsed }) }, 201)
+      }
+      case 'activate-enrollment': {
+        const matric = form.get('matric')
+        const schoolCode = form.get('schoolCode')
+        if (typeof schoolCode !== 'string' || !/^[A-Za-z0-9]{2,16}$/.test(schoolCode.trim()) ||
+            (matric !== null && typeof matric !== 'string')) throw new RequestError(400, 'Check your school code and matric number.')
+        let verified = false
+        try { requireMfa(token); verified = true } catch (error) { if (!(error instanceof RequestError)) throw error }
+        return result({ id: await rpc('activate_institution_enrollment', {
+          p_user_id: user.id, p_school_code: schoolCode, p_matric: matric, p_mfa_verified: verified,
+        }) })
+      }
+      case 'create-unit': {
+        requireMfa(token)
+        const parent = form.get('parentId')
+        return result({ id: await rpc('create_institution_unit', {
+          p_user_id: user.id, p_parent_id: parent ? id(form, 'parentId') : null, p_name: field(form, 'name'), p_type: field(form, 'type'),
+        }) }, 201)
+      }
+      case 'create-category':
+        requireMfa(token)
+        return result({ id: await rpc('create_institution_category', {
+          p_user_id: user.id, p_name: field(form, 'name'),
+        }) }, 201)
+      case 'account-permission': {
+        requireMfa(token)
+        const permission = form.get('permission')
+        const enabled = form.get('enabled')
+        if (typeof permission !== 'string' || !['true','false'].includes(String(enabled))) throw new RequestError(400, 'Check the permission change.')
+        return result({ updated: await rpc('set_institution_account_permission', {
+          p_user_id: user.id, p_target_account_id: id(form, 'accountId'), p_permission_code: permission, p_enabled: enabled === 'true',
+        }) })
+      }
       case 'status':
         return result({ applications: await rows('institution_applications', {
           select: 'id,name,status,institution_id,created_at,institutions(code,active,institution_suspension_notices(id,reason,effective_at,applied_at,cancelled_at)),institution_admin_activations(consumed_at)', applicant_id: 'eq.' + user.id,
