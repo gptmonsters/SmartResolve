@@ -94,7 +94,6 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
         <ul><li>Your institution’s name, type, and location</li><li>A verified contact email</li><li>Evidence that you are authorized to represent the institution</li></ul>
         <p>An application is reviewed before an institution code is issued and the first administrator can activate their account.</p>
         <InstitutionApplication key="applicant" />
-        <a href="#platform-review">Platform reviewer sign-in</a>
       </section>}
     </main>
   </div>

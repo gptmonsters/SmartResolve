@@ -91,11 +91,12 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
         challenge_id: challenge.challengeId, code,
       }), token)
       setToken(response.access_token)
-      setAssured(true)
       setChallenge(null)
       try {
         await loadWorkspace(response.access_token)
+        setAssured(true)
       } catch (error) {
+        setAssured(false)
         setApplications([])
         setInstitutions([])
         setStatus(error instanceof Error && error.cause === 403 && reviewer
@@ -213,7 +214,8 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
         <button className="public-button" disabled={busy}>Verify code</button>
         {challenge.pending && <button type="button" className="link" disabled={busy} onClick={() => void restartMfa()}>Set up a new authenticator key</button>}
       </form>}
-      {reviewer && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
+      {reviewer && busy && !assured && !challenge && <p className="public-state" role="status">Checking reviewer access…</p>}
+      {reviewer && !busy && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
       {(!reviewer || assured) && <section>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
