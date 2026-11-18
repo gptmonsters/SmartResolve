@@ -115,12 +115,12 @@ assert.equal(proof.status, 200)
 assert.match(await proof.text(), /^%PDF-/)
 
 const approved = await action(reviewerToken, 'review', {
-  applicationId, decision: 'approve', code: 'FIXW4', reason: 'Fixture authority reviewed',
+  applicationId, decision: 'approve', reason: 'Fixture authority reviewed',
 })
 assert.equal(approved.status, 200, 'Reviewer should approve the fixture')
 const status = await action(applicant.token, 'status')
 assert.equal(status.status, 200)
-assert.equal(status.data.applications[0].institutions.code, 'FIXW4')
+assert.match(status.data.applications[0].institutions.code, /^FP[0-9A-F]{6}$/)
 assert.equal((await action(applicant.token, 'activate', { applicationId })).status, 403)
 assert.equal((await action(applicantToken, 'activate', { applicationId })).status, 200)
 assert.equal((await action(applicantToken, 'activate', { applicationId })).status, 400)

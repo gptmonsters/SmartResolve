@@ -234,7 +234,7 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
               void handleAction('review', form)
             }}>
               <label>Decision<select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></select></label>
-              <label>School code for approval<input name="code" pattern="[A-Za-z0-9]{2,16}" /></label>
+              <p>Approval generates a school code automatically.</p>
               <label>Reason<textarea name="reason" maxLength={2000} required /></label>
               <button className="public-button" disabled={busy}>Save decision</button>
             </form>}

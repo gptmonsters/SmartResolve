@@ -202,7 +202,7 @@ Deno.serve(async request => {
         if (decision !== 'approve' && decision !== 'reject') throw new RequestError(400, 'Select a review decision.')
         return result({ id: await rpc('review_institution_application', {
           p_reviewer_id: user.id, p_application_id: id(form, 'applicationId'), p_approve: decision === 'approve',
-          p_reason: field(form, 'reason'), p_code: form.get('code') ?? null,
+          p_reason: field(form, 'reason'),
         }) })
       }
       case 'suspend':
