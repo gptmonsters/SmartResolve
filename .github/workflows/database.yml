@@ -1,0 +1,33 @@
+name: Database CI
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/database.yml'
+  push:
+    branches: [w3-database-foundation, w4-institution-onboarding, w5-institution-management]
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.81.3
+      - run: |
+          supabase init
+          sed -i '/^\[auth\.mfa\.totp\]$/,/^\[/s/= false/= true/' supabase/config.toml
+      - run: supabase start -x studio,imgproxy,logflare,vector,realtime,postgres-meta
+      - run: supabase test db
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/institution-onboarding/index.ts
+      - run: |
+          eval "$(supabase status -o env)"
+          export API_URL ANON_KEY SERVICE_ROLE_KEY
+          supabase functions serve institution-onboarding --no-verify-jwt > /tmp/smartresolve-edge.log 2>&1 &
+          node scripts/w4-onboarding-proof.mjs

@@ -1,0 +1,38 @@
+name: Onboarding development smoke
+on:
+  pull_request:
+    paths:
+      - 'src/InstitutionApplication.tsx'
+      - 'supabase/functions/institution-onboarding/**'
+      - '.github/workflows/onboarding-preview.yml'
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        origin:
+          - https://smart-resolve-omega.vercel.app
+          - https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app
+          - https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app
+    steps:
+      - name: Verify auth and preview origin
+        shell: bash
+        env:
+          ONBOARDING_URL: https://tpwcopgahxfmrjohdifi.supabase.co/functions/v1/institution-onboarding
+          PREVIEW_ORIGIN: ${{ matrix.origin }}
+        run: |
+          set -euo pipefail
+          response_dir="$(mktemp -d)"
+          preflight="$(curl --silent --show-error --max-time 20 -o /dev/null -D "$response_dir/headers" -w '%{http_code}' -X OPTIONS -H "Origin: $PREVIEW_ORIGIN" -H 'Access-Control-Request-Method: POST' "$ONBOARDING_URL")"
+          test "$preflight" = 204
+          tr -d '\r' < "$response_dir/headers" | grep -Fix "access-control-allow-origin: $PREVIEW_ORIGIN"
+          anonymous="$(curl --silent --show-error --max-time 20 -o "$response_dir/anonymous" -w '%{http_code}' -H "Origin: $PREVIEW_ORIGIN" -F action=status "$ONBOARDING_URL")"
+          test "$anonymous" = 401
+          jq -e '.error == "Sign in first."' "$response_dir/anonymous"
+          invalid="$(curl --silent --show-error --max-time 20 -o "$response_dir/invalid" -w '%{http_code}' -H 'Authorization: Bearer invalid-test-token' -F action=applications "$ONBOARDING_URL")"
+          test "$invalid" = 401
+          jq -e '.error == "Sign in again."' "$response_dir/invalid"
+          denied="$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' -H 'Origin: https://untrusted.example' -X OPTIONS "$ONBOARDING_URL")"
+          test "$denied" = 403
