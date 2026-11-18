@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { createHmac, randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+
+const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = process.env
+assert.equal(new URL(API_URL).hostname, '127.0.0.1')
+const functionPath = '/functions/v1/institution-onboarding'
+
+async function call(path, { token, json, form, admin = false, method = 'POST' } = {}) {
+  const key = admin ? SERVICE_ROLE_KEY : ANON_KEY
+  const headers = { apikey: key }
+  if (token || admin) headers.authorization = 'Bearer ' + (token ?? key)
+  if (json) headers['content-type'] = 'application/json'
+  const response = await fetch(API_URL + path, {
+    method, headers, body: json ? JSON.stringify(json) : form,
+  })
+  return { status: response.status, data: await response.json().catch(() => null) }
+}
+
+async function action(token, action, fields = {}) {
+  const form = new FormData()
+  form.set('action', action)
+  for (const [name, value] of Object.entries(fields)) form.set(name, value)
+  return call(functionPath, { token, form })
+}
+
+async function provision() {
+  const email = randomUUID() + '@example.test'
+  const password = randomUUID() + '!Aa8'
+  const created = await call('/auth/v1/admin/users', {
+    admin: true, json: { email, password, email_confirm: true },
+  })
+  assert.equal(created.status, 200)
+  const signIn = await call('/auth/v1/token?grant_type=password', { json: { email, password } })
+  assert.equal(signIn.status, 200)
+  return { id: created.data.id, token: signIn.data.access_token }
+}
+
+function totp(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+  const bits = [...secret.replace(/=+$/, '')].map(character => alphabet.indexOf(character).toString(2).padStart(5, '0')).join('')
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map(byte => Number.parseInt(byte, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
+  const digest = createHmac('sha1', key).update(counter).digest()
+  const result = digest.readUInt32BE(digest[digest.length - 1] & 15) & 0x7fffffff
+  return String(result % 1_000_000).padStart(6, '0')
+}
+
+async function mfa(token) {
+  const enrolled = await call('/auth/v1/factors', { token, json: { factor_type: 'totp' } })
+  assert.ok(enrolled.status >= 200 && enrolled.status < 300)
+  const path = '/auth/v1/factors/' + enrolled.data.id
+  const challenge = await call(path + '/challenge', { token, json: {} })
+  assert.equal(challenge.status, 200)
+  const verified = await call(path + '/verify', {
+    token, json: { challenge_id: challenge.data.id, code: totp(enrolled.data.totp.secret) },
+  })
+  assert.equal(verified.status, 200)
+  return verified.data.access_token
+}
+
+let ready = false
+for (let attempt = 0; attempt < 30; attempt++) {
+  const result = await action(null, 'status').catch(() => null)
+  if (result?.status === 401 && result.data?.error === 'Sign in first.') {
+    ready = true
+    break
+  }
+  await new Promise(resolve => setTimeout(resolve, 1000))
+}
+assert.ok(ready, 'Local Edge Function did not start')
+
+const applicant = await provision()
+const reviewer = await provision()
+assert.match(reviewer.id, /^[0-9a-f-]{36}$/)
+const db = execFileSync('docker', ['ps', '--filter', 'name=supabase_db_', '--format', '{{.Names}}'], { encoding: 'utf8' }).trim()
+assert.match(db, /^supabase_db_[\w-]+$/)
+execFileSync('docker', ['exec', db, 'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1',
+  '-c', "insert into public.platform_reviewers (auth_user_id) values ('" + reviewer.id + "')"], { stdio: 'ignore' })
+
+assert.equal((await action(reviewer.token, 'applications')).status, 403)
+const reviewerToken = await mfa(reviewer.token)
+const applicantToken = await mfa(applicant.token)
+assert.equal((await action(applicantToken, 'applications')).status, 403)
+
+const created = await action(applicant.token, 'apply', {
+  name: 'Fixture Polytechnic', type: 'polytechnic', location: 'Fixture District',
+  evidence: new File(['%PDF-1.4\nfixture proof'], 'proof.pdf', { type: 'application/pdf' }),
+})
+assert.equal(created.status, 201, 'Application API should accept fixture proof')
+const applicationId = created.data.id
+
+const queue = await action(reviewerToken, 'applications')
+assert.equal(queue.status, 200)
+assert.equal(queue.data.applications.find(row => row.id === applicationId)?.status, 'pending')
+const signed = await action(reviewerToken, 'evidence', { applicationId })
+assert.equal(signed.status, 200)
+const proof = await fetch(signed.data.url)
+assert.equal(proof.status, 200)
+assert.match(await proof.text(), /^%PDF-/)
+
+const approved = await action(reviewerToken, 'review', {
+  applicationId, decision: 'approve', code: 'FIXW4', reason: 'Fixture authority reviewed',
+})
+assert.equal(approved.status, 200, 'Reviewer should approve the fixture')
+const status = await action(applicant.token, 'status')
+assert.equal(status.status, 200)
+assert.equal(status.data.applications[0].institutions.code, 'FIXW4')
+assert.equal((await action(applicant.token, 'activate', { applicationId })).status, 403)
+assert.equal((await action(applicantToken, 'activate', { applicationId })).status, 200)
+assert.equal((await action(applicantToken, 'activate', { applicationId })).status, 400)
+assert.equal((await action(reviewerToken, 'directory')).data.institutions[0].active, true)
+console.log('Application, private evidence, platform review, school code, and MFA activation passed.')
