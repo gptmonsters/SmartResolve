@@ -1,0 +1,217 @@
+const supabaseUrl = Deno.env.get('SUPABASE_URL')
+const publicKey = Deno.env.get('SUPABASE_ANON_KEY')
+const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+const allowedOrigins = new Set((Deno.env.get('SMARTRESOLVE_WEB_ORIGINS') ?? '').split(',').map(origin => origin.trim()).filter(Boolean))
+
+const maxEvidenceBytes = 5 * 1024 * 1024
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const contentLimits = { name: 200, type: 30, location: 300, reason: 4000 } as const
+
+class RequestError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
+function field(form: FormData, name: keyof typeof contentLimits): string {
+  const value = form.get(name)
+  if (typeof value !== 'string' || !value.trim() || value.trim().length > contentLimits[name]) {
+    throw new RequestError(400, 'Check the application or decision fields.')
+  }
+  return value.trim()
+}
+
+function id(form: FormData, name: string): string {
+  const value = form.get(name)
+  if (typeof value !== 'string' || !uuid.test(value)) throw new RequestError(400, 'Invalid reference.')
+  return value
+}
+
+async function boundedForm(request: Request): Promise<FormData> {
+  if (!request.body) throw new RequestError(400, 'Request body required.')
+  const reader = request.body.getReader()
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  let size = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > maxEvidenceBytes + 64 * 1024) {
+        await reader.cancel()
+        throw new RequestError(413, 'The request is too large.')
+      }
+      chunks.push(new Uint8Array(value))
+    }
+    return await new Response(new Blob(chunks), {
+      headers: { 'content-type': request.headers.get('content-type') ?? '' },
+    }).formData()
+  } catch (error) {
+    if (error instanceof RequestError) throw error
+    throw new RequestError(400, 'Invalid form data.')
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+async function uploadEvidence(form: FormData, userId: string): Promise<string> {
+  const file = form.get('evidence')
+  if (!(file instanceof File) || file.size < 8 || file.size > maxEvidenceBytes) {
+    throw new RequestError(400, 'Attach evidence up to 5 MB.')
+  }
+  const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer())
+  const matches = (magic: number[]) => magic.every((byte, index) => bytes[index] === byte)
+  const type = matches([0x25,0x50,0x44,0x46,0x2d]) ? { mime: 'application/pdf', ext: 'pdf' }
+    : matches([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]) ? { mime: 'image/png', ext: 'png' }
+    : matches([0xff,0xd8,0xff]) ? { mime: 'image/jpeg', ext: 'jpg' } : null
+  if (!type) throw new RequestError(400, 'Attach a PDF, JPEG, or PNG file.')
+  const path = userId + '/' + crypto.randomUUID() + '.' + type.ext
+  const response = await service('/storage/v1/object/institution-evidence/' + path, {
+    method: 'POST',
+    headers: { 'content-type': type.mime },
+    body: file,
+  })
+  if (!response.ok) throw new RequestError(502, 'Unable to store evidence.')
+  return path
+}
+
+function service(path: string, init: RequestInit = {}) {
+  const headers = new Headers(init.headers)
+  headers.set('apikey', serviceKey!)
+  headers.set('authorization', 'Bearer ' + serviceKey)
+  return fetch(supabaseUrl + path, { ...init, headers })
+}
+
+async function rows(table: string, parameters: Record<string, string>) {
+  const response = await service('/rest/v1/' + table + '?' + new URLSearchParams(parameters))
+  if (!response.ok) throw new RequestError(502, 'Unable to load records.')
+  return response.json()
+}
+
+async function requireReviewer(userId: string, token: string) {
+  requireMfa(token)
+  const reviewers = await rows('platform_reviewers', { select: 'auth_user_id', auth_user_id: 'eq.' + userId, active: 'eq.true' })
+  if (reviewers.length !== 1) throw new RequestError(403, 'Platform reviewer access is required.')
+}
+
+async function rpc(name: string, body: Record<string, unknown>) {
+  const response = await service('/rest/v1/rpc/' + name, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    if (error.code === '42501') throw new RequestError(403, 'This operation is unavailable for your account.')
+    if (error.code === '23505') throw new RequestError(409, 'This application, appeal, or institution code is already in use.')
+    if (['23514', '23502', '22023'].includes(error.code)) throw new RequestError(400, 'The request is invalid for the current status.')
+    throw new RequestError(502, 'Unable to complete the operation.')
+  }
+  return response.json()
+}
+
+function requireMfa(token: string) {
+  try {
+    const payload = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/')
+    if (JSON.parse(atob(payload)).aal === 'aal2') return
+  } catch { /* Only a validated Auth bearer reaches this check. */ }
+  throw new RequestError(403, 'Complete multi-factor authentication first.')
+}
+
+Deno.serve(async request => {
+  const origin = request.headers.get('origin')
+  const headers = new Headers({ vary: 'Origin', 'cache-control': 'no-store' })
+  if (origin && allowedOrigins.has(origin)) {
+    headers.set('access-control-allow-origin', origin)
+    headers.set('access-control-allow-methods', 'POST, OPTIONS')
+    headers.set('access-control-allow-headers', 'authorization, apikey, content-type, x-client-info')
+  }
+  const result = (body: unknown, status = 200) => Response.json(body, { status, headers })
+  if (origin && !allowedOrigins.has(origin)) return result({ error: 'Origin not allowed.' }, 403)
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
+  if (request.method !== 'POST') return result({ error: 'Use POST.' }, 405)
+  if (!supabaseUrl || !publicKey || !serviceKey) return result({ error: 'Onboarding is unavailable.' }, 503)
+
+  try {
+    const token = request.headers.get('authorization')?.match(/^Bearer ([^ ]+)$/i)?.[1]
+    if (!token) throw new RequestError(401, 'Sign in first.')
+    const auth = await fetch(supabaseUrl + '/auth/v1/user', {
+      headers: { apikey: publicKey, authorization: 'Bearer ' + token },
+    })
+    if (!auth.ok) throw new RequestError(401, 'Sign in again.')
+    const user = await auth.json()
+    if (!uuid.test(user.id) || !user.email_confirmed_at) throw new RequestError(403, 'Verify your email first.')
+    const form = await boundedForm(request)
+    switch (form.get('action')) {
+      case 'status':
+        return result({ applications: await rows('institution_applications', {
+          select: 'id,name,status,institution_id,created_at', applicant_id: 'eq.' + user.id,
+          order: 'created_at.desc', limit: '50',
+        }) })
+      case 'applications':
+        await requireReviewer(user.id, token)
+        return result({ applications: await rows('institution_applications', {
+          select: 'id,name,institution_type,location,contact_email,status,institution_id,created_at',
+          order: 'created_at.desc', limit: '50',
+        }) })
+      case 'directory':
+        await requireReviewer(user.id, token)
+        return result({ institutions: await rows('institutions', {
+          select: 'id,code,name,active,created_at', order: 'created_at.desc', limit: '50',
+        }) })
+      case 'evidence': {
+        await requireReviewer(user.id, token)
+        const applications = await rows('institution_applications', {
+          select: 'evidence_path', id: 'eq.' + id(form, 'applicationId'),
+        })
+        if (applications.length !== 1) throw new RequestError(404, 'Application unavailable.')
+        const path = String(applications[0].evidence_path).split('/').map(encodeURIComponent).join('/')
+        const signed = await service('/storage/v1/object/sign/institution-evidence/' + path, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ expiresIn: 60 }),
+        })
+        if (!signed.ok) throw new RequestError(502, 'Unable to load evidence.')
+        const { signedURL } = await signed.json()
+        return result({ url: supabaseUrl + '/storage/v1' + signedURL })
+      }
+      case 'apply': {
+        const name = field(form, 'name')
+        const type = field(form, 'type')
+        const location = field(form, 'location')
+        const path = await uploadEvidence(form, user.id)
+        return result({ id: await rpc('submit_institution_application', {
+          p_applicant_id: user.id, p_name: name, p_type: type, p_location: location, p_evidence_path: path,
+        }) }, 201)
+      }
+      case 'activate':
+        requireMfa(token)
+        return result({ id: await rpc('activate_first_institution_admin', {
+          p_applicant_id: user.id, p_application_id: id(form, 'applicationId'),
+        }) })
+      case 'review': {
+        requireMfa(token)
+        const decision = form.get('decision')
+        if (decision !== 'approve' && decision !== 'reject') throw new RequestError(400, 'Select a review decision.')
+        return result({ id: await rpc('review_institution_application', {
+          p_reviewer_id: user.id, p_application_id: id(form, 'applicationId'), p_approve: decision === 'approve',
+          p_reason: field(form, 'reason'), p_code: form.get('code') ?? null,
+        }) })
+      }
+      case 'suspend':
+      case 'reactivate':
+        requireMfa(token)
+        return result({ id: await rpc('set_institution_suspension', {
+          p_reviewer_id: user.id, p_institution_id: id(form, 'institutionId'),
+          p_suspend: form.get('action') === 'suspend', p_reason: field(form, 'reason'),
+        }) })
+      case 'appeal':
+        requireMfa(token)
+        return result({ id: await rpc('submit_institution_appeal', {
+          p_applicant_id: user.id, p_institution_id: id(form, 'institutionId'), p_reason: field(form, 'reason'),
+        }) })
+      default:
+        return result({ error: 'Unknown onboarding action.' }, 400)
+    }
+  } catch (error) {
+    if (error instanceof RequestError) return result({ error: error.message }, error.status)
+    return result({ error: 'Onboarding is temporarily unavailable.' }, 502)
+  }
+})

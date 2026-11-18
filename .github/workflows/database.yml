@@ -20,3 +20,7 @@ jobs:
       - run: supabase init
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta
       - run: supabase test db
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/institution-onboarding/index.ts
