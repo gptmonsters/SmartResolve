@@ -13,6 +13,7 @@ jobs:
     strategy:
       matrix:
         origin:
+          - https://smart-resolve-omega.vercel.app
           - https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app
           - https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app
     steps:

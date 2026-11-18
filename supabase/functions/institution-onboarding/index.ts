@@ -8,6 +8,9 @@ allowedOrigins.add('https://smart-resolve-git-w4-institution-on-dff671-uknow-use
 
 allowedOrigins.add('https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app')
 
+// Existing public URL for this development project.
+allowedOrigins.add('https://smart-resolve-omega.vercel.app')
+
 const maxEvidenceBytes = 5 * 1024 * 1024
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const contentLimits = { name: 200, type: 30, location: 300, reason: 4000 } as const

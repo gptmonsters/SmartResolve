@@ -3,7 +3,7 @@ import { InstitutionManager } from './InstitutionManager'
 import type { FormEvent } from 'react'
 
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
-const developmentPreview = ["https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app'].includes(window.location.origin)
+const developmentPreview = ["https://smart-resolve-omega.vercel.app", "https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app'].includes(window.location.origin)
 const endpoint = (env.VITE_SUPABASE_URL ?? (developmentPreview ? 'https://tpwcopgahxfmrjohdifi.supabase.co' : undefined))?.replace(/\/$/, '')
 const key = env.VITE_SUPABASE_PUBLISHABLE_KEY ?? (developmentPreview ? 'sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR' : undefined)
 
