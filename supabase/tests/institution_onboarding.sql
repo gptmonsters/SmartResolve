@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(13);
+select plan(19);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('10000000-0000-0000-0000-000000000001','applicant@example.test',now()),
@@ -21,6 +21,13 @@ select throws_ok($q$select activate_first_institution_admin('10000000-0000-0000-
 select ok(activate_first_institution_admin('10000000-0000-0000-0000-000000000001',(select id from institution_applications)) is not null,'applicant activates first admin');
 select throws_ok($q$select activate_first_institution_admin('10000000-0000-0000-0000-000000000001',(select id from institution_applications))$q$,'22023','Activation unavailable','activation cannot be reused');
 select is((select active from institutions where code='ALPHA'),true,'activation enables institution');
+
+select throws_ok($q$select set_institution_suspension('10000000-0000-0000-0000-000000000001',(select id from institutions),true,'Invalid')$q$,'42501','Reviewer required','applicant cannot suspend');
+select ok(set_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions),true,'Security review') is not null,'reviewer suspends an active institution');
+select is((select active from institutions),false,'suspension closes application data access');
+select ok(submit_institution_appeal('10000000-0000-0000-0000-000000000001',(select id from institutions),'Remediation complete') is not null,'First Admin can appeal');
+select ok(set_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions),false,'Remediation verified') is not null,'reviewer reactivates the institution');
+select is((select count(*) from institution_status_events),2::bigint,'status changes are audited');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-000000000001","aal":"aal1"}';
