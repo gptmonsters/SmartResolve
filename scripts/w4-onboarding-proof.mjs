@@ -140,3 +140,25 @@ assert.equal((await action(applicantToken, 'appeal', { institutionId, reason: 'R
 assert.equal((await action(reviewerToken, 'directory')).data.institutions[0].institution_appeals[0].reason, 'Remediation fixture')
 assert.equal((await action(reviewerToken, 'reactivate', { institutionId, reason: 'Appeal reviewed' })).status, 200)
 globalThis.console.log('Notice visibility, reviewer-only scheduling, cancellation, suspension, appeal and reactivation passed.')
+
+const student = await provision()
+const category = await action(applicantToken, 'create-category', { name: 'W5 library' })
+assert.equal(category.status, 201)
+const unit = await action(applicantToken, 'create-unit', { name: 'Computing', type: 'department' })
+assert.equal(unit.status, 201)
+const entries = JSON.stringify([{
+  full_name: 'Synthetic Student', email: student.email, matric: 'W5001', role: 'student', unit_id: unit.data.id,
+}])
+assert.equal((await action(applicant.token, 'provision', { entries })).status, 403)
+assert.equal((await action(student.token, 'management')).status, 403)
+assert.equal((await action(applicantToken, 'provision', { entries })).status, 201)
+assert.equal((await action(applicantToken, 'provision', { entries })).status, 409)
+const institutionCode = status.data.applications[0].institutions.code
+assert.equal((await action(student.token, 'activate-enrollment', { schoolCode: institutionCode, matric: 'WRONG' })).status, 403)
+assert.equal((await action(student.token, 'activate-enrollment', { schoolCode: institutionCode, matric: 'W5001' })).status, 200)
+const managed = await action(applicantToken, 'management')
+assert.equal(managed.status, 200)
+assert.equal(managed.data.enrollments.length, 1)
+assert.ok(managed.data.enrollments[0].activated_at)
+assert.ok(managed.data.categories.some(item => item.name === 'W5 library'))
+globalThis.console.log('MFA-gated provisioning, organization, categories and student activation passed.')
