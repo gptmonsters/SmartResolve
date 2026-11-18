@@ -171,7 +171,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false }:
     try {
       const login = { email: String(form.get('email')).trim(), password: String(form.get('password')) }
       if (creatingAccount) {
-        await request('/auth/v1/signup?redirect_to=' + encodeURIComponent(window.location.origin + '/'), JSON.stringify(login))
+        await request('/auth/v1/signup?redirect_to=' + encodeURIComponent(window.location.origin + (enrollment ? '/?enrollment-confirmed=1' : '/')), JSON.stringify(login))
         setStatus('Check your email for a confirmation link, then return here to sign in.')
         setCreatingAccount(false)
         return
@@ -464,3 +464,6 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
 }
 
 if (recoveryCallback) window.history.replaceState(null, '', '/#reviewer-reset')
+else if (recoveryQuery.get('enrollment-confirmed') === '1') {
+  window.history.replaceState(null, '', '/#enrollment')
+}

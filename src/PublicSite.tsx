@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { InstitutionApplication, ReviewerRecovery } from './InstitutionApplication'
 
-type PublicRoute = 'home' | 'sign-in' | 'activate' | 'recover' | 'institutions' | 'platform-review' | 'reviewer-forgot' | 'reviewer-reset' | 'enrollment' | 'preview'
+type PublicRoute = 'home' | 'sign-in' | 'recover' | 'institutions' | 'platform-review' | 'reviewer-forgot' | 'reviewer-reset' | 'enrollment' | 'preview'
 
 function currentRoute(): PublicRoute {
   switch (window.location.hash) {
     case '#sign-in': return 'sign-in'
-    case '#activate': return 'activate'
+    case '#activate': return 'enrollment'
     case '#recover': return 'recover'
     case '#enrollment': return 'enrollment'
     case '#reviewer-forgot': return 'reviewer-forgot'
@@ -76,12 +76,6 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
       {route === 'enrollment' && <section className="public-card"><h1>Activate your institution account</h1>
         <p>Use the email your institution registered for you. Students also need their matric number.</p>
         <InstitutionApplication key="enrollment" enrollment />
-      </section>}
-      {route === 'activate' && <section className="public-card">
-        <h1>Activate your student account</h1>
-        <p>Activation uses your institution code and matric number. Your institution sends an activation link to the email on your student record.</p>
-        <p className="public-state">Account activation is unavailable in this preview.</p>
-        <a href="#sign-in">Back to sign in</a>
       </section>}
       {route === 'recover' && <section className="public-card">
         <h1>Reset your password</h1>
