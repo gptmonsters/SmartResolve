@@ -3,6 +3,9 @@ const publicKey = Deno.env.get('SUPABASE_ANON_KEY')
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 const allowedOrigins = new Set((Deno.env.get('SMARTRESOLVE_WEB_ORIGINS') ?? '').split(',').map(origin => origin.trim()).filter(Boolean))
 
+// Development preview only. Additional origins require explicit environment configuration.
+allowedOrigins.add('https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app')
+
 const maxEvidenceBytes = 5 * 1024 * 1024
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const contentLimits = { name: 200, type: 30, location: 300, reason: 4000 } as const
@@ -143,7 +146,7 @@ Deno.serve(async request => {
     switch (form.get('action')) {
       case 'status':
         return result({ applications: await rows('institution_applications', {
-          select: 'id,name,status,institution_id,created_at', applicant_id: 'eq.' + user.id,
+          select: 'id,name,status,institution_id,created_at,institutions(code,active),institution_admin_activations(consumed_at)', applicant_id: 'eq.' + user.id,
           order: 'created_at.desc', limit: '50',
         }) })
       case 'applications':
@@ -176,6 +179,13 @@ Deno.serve(async request => {
         const name = field(form, 'name')
         const type = field(form, 'type')
         const location = field(form, 'location')
+        if (!['primary', 'secondary', 'college', 'polytechnic', 'university'].includes(type) || name.length < 2 || location.length < 2) {
+          throw new RequestError(400, 'Check the institution name, type and location.')
+        }
+        const pending = await rows('institution_applications', {
+          select: 'id', applicant_id: 'eq.' + user.id, status: 'eq.pending', limit: '1',
+        })
+        if (pending.length) throw new RequestError(409, 'A pending application already exists.')
         const path = await uploadEvidence(form, user.id)
         return result({ id: await rpc('submit_institution_application', {
           p_applicant_id: user.id, p_name: name, p_type: type, p_location: location, p_evidence_path: path,

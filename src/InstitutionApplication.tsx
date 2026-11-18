@@ -2,10 +2,19 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
-const endpoint = env.VITE_SUPABASE_URL?.replace(/\/$/, '')
-const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
+const developmentPreview = window.location.origin === 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app'
+const endpoint = (env.VITE_SUPABASE_URL ?? (developmentPreview ? 'https://tpwcopgahxfmrjohdifi.supabase.co' : undefined))?.replace(/\/$/, '')
+const key = env.VITE_SUPABASE_PUBLISHABLE_KEY ?? (developmentPreview ? 'sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR' : undefined)
 
-type Application = { id: string; name: string; status: 'pending' | 'approved' | 'rejected' }
+type Application = {
+  id: string; name: string; status: 'pending' | 'approved' | 'rejected'
+  institution_type?: string; location?: string
+  institutions?: { code: string; active: boolean } | null
+  institution_admin_activations?: { consumed_at: string | null } | null
+}
+type Institution = { id: string; name: string; code: string; active: boolean }
+type MfaChallenge = { factorId: string; challengeId: string; secret?: string }
+type Factor = { id: string; status: string; factor_type: string }
 const types = [['primary','Primary school'],['secondary','Secondary school'],['college','College'],['polytechnic','Polytechnic'],['university','University']]
 
 async function request(path: string, body: BodyInit, token?: string) {
@@ -22,12 +31,81 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication() {
+export function InstitutionApplication({ reviewer = false }: { reviewer?: boolean }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [institutions, setInstitutions] = useState<Institution[]>([])
+  const [challenge, setChallenge] = useState<MfaChallenge | null>(null)
+  const [assured, setAssured] = useState(false)
+
+  async function loadWorkspace(accessToken: string) {
+    const data = await applicationRequest(reviewer ? 'applications' : 'status', accessToken)
+    setApplications(data.applications)
+    if (reviewer) setInstitutions((await applicationRequest('directory', accessToken)).institutions)
+  }
+
+  async function startMfa(accessToken: string) {
+    const result = await fetch(endpoint + '/auth/v1/user', {
+      headers: { apikey: key ?? '', authorization: 'Bearer ' + accessToken },
+    })
+    if (!result.ok) throw new Error('Could not load authenticator')
+    const user: { factors?: Factor[] } = await result.json()
+    const factor = user.factors?.find(item => item.factor_type === 'totp' && item.status === 'verified')
+    const enrollment = factor ? null : await request('/auth/v1/factors', JSON.stringify({
+      factor_type: 'totp', friendly_name: 'SmartResolve',
+    }), accessToken)
+    const factorId = factor?.id ?? enrollment.id
+    const next = await request('/auth/v1/factors/' + factorId + '/challenge', '{}', accessToken)
+    setChallenge({ factorId, challengeId: next.id, secret: enrollment?.totp?.secret })
+  }
+
+  async function verifyMfa(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!challenge) return
+    const code = String(new FormData(event.currentTarget).get('code')).trim()
+    setBusy(true)
+    setStatus('')
+    try {
+      const response = await request('/auth/v1/factors/' + challenge.factorId + '/verify', JSON.stringify({
+        challenge_id: challenge.challengeId, code,
+      }), token)
+      setToken(response.access_token)
+      setAssured(true)
+      setChallenge(null)
+      await loadWorkspace(response.access_token)
+    } catch {
+      setStatus('Could not verify the code or load the workspace. Start a new challenge if the code expired.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleAction(action: string, form: FormData) {
+    setBusy(true)
+    setStatus('')
+    try {
+      if (!assured) {
+        await startMfa(token)
+        return
+      }
+      const data = await applicationRequest(action, token, form)
+      if (action === 'evidence') {
+        const url = new URL(data.url)
+        if (url.origin !== endpoint) throw new Error('Unexpected evidence origin')
+        window.location.assign(url.href)
+        return
+      }
+      await loadWorkspace(token)
+      setStatus(action === 'activate' ? 'First Admin account activated.' : 'Change saved.')
+    } catch {
+      setStatus('This operation could not be completed for your account.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,8 +123,8 @@ export function InstitutionApplication() {
       const session = await request('/auth/v1/token?grant_type=password', JSON.stringify(login))
       setToken(session.access_token)
       try {
-        const data = await applicationRequest('status', session.access_token)
-        setApplications(data.applications)
+        if (reviewer) await startMfa(session.access_token)
+        else await loadWorkspace(session.access_token)
       } catch {
         setStatus('Signed in, but application status could not be loaded. Try signing in again.')
       }
@@ -80,27 +158,68 @@ export function InstitutionApplication() {
   return <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
-      <h2>{creatingAccount ? 'Create an applicant account' : 'Sign in as an applicant'}</h2>
+      <h2>{creatingAccount ? 'Create an applicant account' : reviewer ? 'Platform reviewer sign-in' : 'Sign in as an applicant'}</h2>
       <form onSubmit={authenticate} key={String(creatingAccount)}>
         <label>Official contact email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Password<input name="password" type="password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} minLength={8} required /></label>
         <button className="public-button" disabled={busy}>{creatingAccount ? 'Create account' : 'Sign in'}</button>
       </form>
-      <button type="button" className="link" disabled={busy} onClick={() => {
+      {!reviewer && <button type="button" className="link" disabled={busy} onClick={() => {
         setStatus('')
         setCreatingAccount(value => !value)
-      }}>{creatingAccount ? 'I already have an applicant account' : 'Create an applicant account'}</button>
+      }}>{creatingAccount ? 'I already have an applicant account' : 'Create an applicant account'}</button>}
     </> : <>
       <button type="button" className="link" disabled={busy} onClick={() => {
         setToken('')
         setApplications([])
+        setInstitutions([])
+        setAssured(false)
+        setChallenge(null)
         setStatus('')
       }}>Clear local session</button>
-      {applications.length > 0 && <section>
-        <h2>Your applications</h2>
-        <ul>{applications.map(item => <li key={item.id}>{item.name} · {item.status}</li>)}</ul>
+      {challenge && <form onSubmit={verifyMfa}>
+        <h2>Verify your authenticator</h2>
+        {challenge.secret && <p>Add this setup key to your authenticator app: <code>{challenge.secret}</code></p>}
+        <label>Authenticator code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>
+        <button className="public-button" disabled={busy}>Verify code</button>
+      </form>}
+      {reviewer && !assured && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
+      {(!reviewer || assured) && <section>
+        <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
+        {applications.length === 0 && <p>No applications yet.</p>}
+        {applications.map(item => <article className="application-entry" key={item.id}>
+          <h3>{item.name} · {item.status}</h3>
+          {item.institutions?.code && <p>School code: <strong>{item.institutions.code}</strong></p>}
+          {reviewer ? <>
+            <p>{item.institution_type} · {item.location}</p>
+            <button type="button" className="link" disabled={busy} onClick={() => {
+              const form = new FormData()
+              form.set('applicationId', item.id)
+              void handleAction('evidence', form)
+            }}>Open private evidence</button>
+            {item.status === 'pending' && <form onSubmit={event => {
+              event.preventDefault()
+              const form = new FormData(event.currentTarget)
+              form.set('applicationId', item.id)
+              void handleAction('review', form)
+            }}>
+              <label>Decision<select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></select></label>
+              <label>School code for approval<input name="code" pattern="[A-Za-z0-9]{2,16}" /></label>
+              <label>Reason<textarea name="reason" maxLength={2000} required /></label>
+              <button className="public-button" disabled={busy}>Save decision</button>
+            </form>}
+          </> : item.status === 'approved' && !item.institution_admin_activations?.consumed_at &&
+            <button type="button" className="public-button" disabled={busy || challenge !== null} onClick={() => {
+              const form = new FormData()
+              form.set('applicationId', item.id)
+              void handleAction('activate', form)
+            }}>{assured ? 'Activate First Admin' : 'Set up First Admin MFA'}</button>}
+        </article>)}
       </section>}
-      {!applications.some(item => item.status === 'pending') && <form onSubmit={apply}>
+      {reviewer && assured && <section><h2>Institution directory</h2>
+        {institutions.map(item => <p key={item.id}>{item.name} · {item.code} · {item.active ? 'Active' : 'Inactive'}</p>)}
+      </section>}
+      {!reviewer && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>
         <label>Institution type<select name="type" required>{types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Location<input name="location" minLength={2} maxLength={300} required /></label>

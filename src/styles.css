@@ -128,3 +128,8 @@ h2 { font-size: 1.13rem; font-weight: 750; }
 .application-flow input, .application-flow select { min-width: 0; width: 100%; }
 .application-flow .public-button { justify-content: center; }
 .application-flow button:disabled { opacity: .65; cursor: wait; }
+
+.application-entry { border-top: 1px solid #dce8e2; margin-top: 12px; padding-top: 12px; }
+.application-entry h3 { font-weight: 700; }
+.application-entry textarea { resize: vertical; }
+.application-flow code { overflow-wrap: anywhere; }

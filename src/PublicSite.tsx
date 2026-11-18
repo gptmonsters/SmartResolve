@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { InstitutionApplication } from './InstitutionApplication'
 
-type PublicRoute = 'home' | 'sign-in' | 'activate' | 'recover' | 'institutions' | 'preview'
+type PublicRoute = 'home' | 'sign-in' | 'activate' | 'recover' | 'institutions' | 'platform-review' | 'preview'
 
 function currentRoute(): PublicRoute {
   switch (window.location.hash) {
     case '#sign-in': return 'sign-in'
     case '#activate': return 'activate'
     case '#recover': return 'recover'
+    case '#platform-review': return 'platform-review'
     case '#institutions': return 'institutions'
     case '#preview': return 'preview'
     default: return 'home'
@@ -81,13 +82,15 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
         <p className="public-state">Password recovery is unavailable in this preview.</p>
         <a href="#sign-in">Back to sign in</a>
       </section>}
+      {route === 'platform-review' && <section className="public-card"><h1>Platform review</h1><InstitutionApplication key="review" reviewer /></section>}
       {route === 'institutions' && <section className="public-card">
         <h1>SmartResolve for institutions</h1>
         <p>Schools, colleges, polytechnics, and universities can apply to manage complaints in their own institution workspace.</p>
         <h2>What an application requires</h2>
         <ul><li>Your institution’s name, type, and location</li><li>A verified contact email</li><li>Evidence that you are authorized to represent the institution</li></ul>
         <p>An application is reviewed before an institution code is issued and the first administrator can activate their account.</p>
-        <InstitutionApplication />
+        <InstitutionApplication key="applicant" />
+        <a href="#platform-review">Platform reviewer sign-in</a>
       </section>}
     </main>
   </div>
