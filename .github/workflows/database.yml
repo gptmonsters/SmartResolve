@@ -1,0 +1,22 @@
+name: Database CI
+on:
+  pull_request:
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/database.yml'
+  push:
+    branches: [w3-database-foundation]
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.81.3
+      - run: supabase init
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta
+      - run: supabase test db
