@@ -1,6 +1,7 @@
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { FormEvent } from 'react'
+import { PublicSite } from './PublicSite'
 import './styles.css'
 
 type Role = 'Student' | 'Institution Admin' | 'Officer'
@@ -167,4 +168,4 @@ function App() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('SmartResolve mount point is missing')
-createRoot(root).render(<StrictMode><App /></StrictMode>)
+createRoot(root).render(<StrictMode><PublicSite preview={<App />} /></StrictMode>)

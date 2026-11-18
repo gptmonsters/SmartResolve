@@ -88,3 +88,38 @@ h2 { font-size: 1.13rem; font-weight: 750; }
   .chevron { display: none; }
   .screen-panel { padding: 13px; }
 }
+
+.public-site { min-height: 100dvh; background: #f6faf8; color: #14241f; }
+.public-header { max-width: 1180px; margin: 0 auto; padding: 19px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.public-brand { font-size: 1.2rem; font-weight: 800; color: #064d37; white-space: nowrap; }
+.public-brand span { color: #08805c; }
+.public-header nav, .public-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.public-header nav { justify-content: end; font-size: .875rem; }
+.public-button { display: inline-flex; min-height: 44px; align-items: center; padding: 9px 17px; border-radius: 10px; background: #006748; color: #fff; font-weight: 700; }
+.public-button.outline { background: transparent; border: 1px solid #b0dfcb; color: #fff; }
+.public-main { max-width: 1180px; margin: 0 auto; padding: 10px 24px 48px; }
+.public-hero { padding: clamp(25px, 7vw, 90px); border-radius: 22px; background: linear-gradient(135deg, #053a2a, #07694c); color: white; }
+.public-hero h1 { margin: 12px 0 18px; font-size: clamp(2.3rem, 6vw, 4.8rem); letter-spacing: -.045em; }
+.public-hero p { max-width: 38rem; color: #e4f4ec; }
+.public-kicker { font-size: .86rem; font-weight: 650; }
+.public-hero .public-actions { margin-top: 25px; }
+.public-hero .public-button:not(.outline) { background: #e6fbef; color: #054f38; }
+.public-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.public-info article, .public-card { padding: 22px; border: 1px solid #dce8e2; border-radius: 15px; background: white; }
+.public-info p, .public-card p { color: #405950; }
+.public-info h2 { margin-bottom: 7px; }
+.public-card { max-width: 640px; margin: 26px auto; display: grid; gap: 17px; }
+.public-card ul { list-style: disc; padding-left: 20px; }
+.public-card a, .preview-return a { color: #006748; font-weight: 700; text-decoration: underline; }
+.public-state { background: #eaf5ef; padding: 12px; border-radius: 9px; }
+.account-choice { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.account-choice legend { font-weight: 700; padding-bottom: 7px; }
+.account-choice label { display: flex; align-items: center; gap: 6px; }
+.account-choice input { accent-color: #006748; }
+.preview-return { background: white; padding: 8px 16px; }
+@media (max-width: 620px) {
+  .public-header, .public-main { padding-inline: 12px; }
+  .public-header nav { gap: 6px 10px; }
+  .public-brand { font-size: 1rem; }
+  .public-info { grid-template-columns: 1fr; }
+}
