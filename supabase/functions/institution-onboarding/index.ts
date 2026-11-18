@@ -146,7 +146,7 @@ Deno.serve(async request => {
     switch (form.get('action')) {
       case 'status':
         return result({ applications: await rows('institution_applications', {
-          select: 'id,name,status,institution_id,created_at,institutions(code,active),institution_admin_activations(consumed_at)', applicant_id: 'eq.' + user.id,
+          select: 'id,name,status,institution_id,created_at,institutions(code,active,institution_suspension_notices(id,reason,effective_at,applied_at,cancelled_at)),institution_admin_activations(consumed_at)', applicant_id: 'eq.' + user.id,
           order: 'created_at.desc', limit: '50',
         }) })
       case 'applications':
@@ -158,7 +158,7 @@ Deno.serve(async request => {
       case 'directory':
         await requireReviewer(user.id, token)
         return result({ institutions: await rows('institutions', {
-          select: 'id,code,name,active,created_at', order: 'created_at.desc', limit: '50',
+          select: 'id,code,name,active,created_at,institution_suspension_notices(id,reason,effective_at,applied_at,cancelled_at),institution_appeals(id,reason,created_at)', order: 'created_at.desc', limit: '50',
         }) })
       case 'evidence': {
         await requireReviewer(user.id, token)
@@ -205,6 +205,20 @@ Deno.serve(async request => {
           p_reason: field(form, 'reason'),
         }) })
       }
+      case 'schedule-suspension': {
+        requireMfa(token)
+        const when = form.get('effectiveAt')
+        if (typeof when !== 'string' || !Number.isFinite(Date.parse(when))) throw new RequestError(400, 'Choose an effective time.')
+        return result({ id: await rpc('plan_institution_suspension', {
+          p_reviewer_id: user.id, p_institution_id: id(form, 'institutionId'),
+          p_reason: field(form, 'reason'), p_effective_at: when,
+        }) })
+      }
+      case 'cancel-suspension':
+        requireMfa(token)
+        return result({ id: await rpc('cancel_institution_suspension', {
+          p_reviewer_id: user.id, p_institution_id: id(form, 'institutionId'),
+        }) })
       case 'suspend':
       case 'reactivate':
         requireMfa(token)

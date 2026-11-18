@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(20);
+select plan(28);
 
 insert into auth.users(id,email,email_confirmed_at) values
 ('10000000-0000-0000-0000-000000000001','applicant@example.test',now()),
@@ -29,6 +29,19 @@ select is((select active from institutions),false,'suspension closes application
 select ok(submit_institution_appeal('10000000-0000-0000-0000-000000000001',(select id from institutions),'Remediation complete') is not null,'First Admin can appeal');
 select ok(set_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions),false,'Remediation verified') is not null,'reviewer reactivates the institution');
 select is((select count(*) from institution_status_events),2::bigint,'status changes are audited');
+
+select throws_ok($q$select plan_institution_suspension('10000000-0000-0000-0000-000000000001',(select id from institutions),'Unauthorized',now()+interval '1 day')$q$,'42501','Reviewer required','applicant cannot schedule a suspension');
+select throws_ok($q$select plan_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions),'Past',now()-interval '1 day')$q$,'22023','Suspension time must be in the future','the effective time must be future');
+select ok(plan_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions),'Planned',now()+interval '1 day') is not null,'reviewer schedules a suspension');
+select ok(cancel_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions)) is not null,'reviewer cancels pending schedule');
+select ok(plan_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions),'Second notice',now()+interval '1 day') is not null,'can reschedule after cancellation');
+reset role;
+select is(apply_due_institution_suspensions(),0,'future notice does not suspend early');
+update institution_suspension_notices set created_at=now()-interval '2 days',effective_at=now()-interval '1 day' where cancelled_at is null;
+select is(apply_due_institution_suspensions(),1,'worker applies due suspension');
+select is(apply_due_institution_suspensions(),0,'worker cannot apply the same notice twice');
+set local role service_role;
+select set_institution_suspension('10000000-0000-0000-0000-000000000002',(select id from institutions),false,'Resume after scheduled test');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"10000000-0000-0000-0000-000000000001","aal":"aal1"}';

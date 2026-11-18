@@ -6,13 +6,20 @@ const developmentPreview = window.location.origin === 'https://smart-resolve-git
 const endpoint = (env.VITE_SUPABASE_URL ?? (developmentPreview ? 'https://tpwcopgahxfmrjohdifi.supabase.co' : undefined))?.replace(/\/$/, '')
 const key = env.VITE_SUPABASE_PUBLISHABLE_KEY ?? (developmentPreview ? 'sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR' : undefined)
 
+type SuspensionNotice = { id: string; reason: string; effective_at: string; applied_at: string | null; cancelled_at: string | null }
+
+function currentNotice(notices: SuspensionNotice[] = []) {
+  return notices.find(notice => !notice.applied_at && !notice.cancelled_at)
+}
+
 type Application = {
   id: string; name: string; status: 'pending' | 'approved' | 'rejected'
   institution_type?: string; location?: string
-  institutions?: { code: string; active: boolean } | null
+  institution_id?: string | null
+  institutions?: { code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[] } | null
   institution_admin_activations?: { consumed_at: string | null } | null
 }
-type Institution = { id: string; name: string; code: string; active: boolean }
+type Institution = { id: string; name: string; code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[]; institution_appeals?: { id: string; reason: string }[] }
 type MfaChallenge = { factorId: string; challengeId: string; secret?: string; pending: boolean }
 type Factor = { id: string; status: string; factor_type: string; friendly_name?: string }
 const types = [['primary','Primary school'],['secondary','Secondary school'],['college','College'],['polytechnic','Polytechnic'],['university','University']]
@@ -219,9 +226,25 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
       {(!reviewer || assured) && <section>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
-        {applications.map(item => <article className="application-entry" key={item.id}>
+        {applications.map(item => {
+          const notice = currentNotice(item.institutions?.institution_suspension_notices)
+          const signedUp = Boolean(item.institution_admin_activations?.consumed_at)
+          return <article className="application-entry" key={item.id}>
           <h3>{item.name} · {item.status}</h3>
           {item.institutions?.code && <p>School code: <strong>{item.institutions.code}</strong></p>}
+          {notice && <p className="public-state">Scheduled suspension on {new Date(notice.effective_at).toLocaleString()}. {notice.reason}</p>}
+          {signedUp && item.institutions && !item.institutions.active && item.institution_id && <>
+            <p className="public-state">This institution is suspended.</p>
+            <form onSubmit={event => {
+              event.preventDefault()
+              const form = new FormData(event.currentTarget)
+              form.set('institutionId', item.institution_id!)
+              void handleAction('appeal', form)
+            }}>
+              <label>Appeal reason<textarea name="reason" maxLength={4000} required /></label>
+              <button className="public-button" disabled={busy || challenge !== null}>{assured ? 'Submit appeal' : 'Verify with authenticator'}</button>
+            </form>
+          </>}
           {reviewer ? <>
             <p>{item.institution_type} · {item.location}</p>
             <button type="button" className="link" disabled={busy} onClick={() => {
@@ -246,10 +269,50 @@ export function InstitutionApplication({ reviewer = false }: { reviewer?: boolea
               form.set('applicationId', item.id)
               void handleAction('activate', form)
             }}>{assured ? 'Activate First Admin' : 'Verify with authenticator'}</button>}
-        </article>)}
+        </article>
+        })}
       </section>}
       {reviewer && assured && <section><h2>Institution directory</h2>
-        {institutions.map(item => <p key={item.id}>{item.name} · {item.code} · {item.active ? 'Active' : 'Inactive'}</p>)}
+        {institutions.map(item => {
+          const notice = currentNotice(item.institution_suspension_notices)
+          return <article className="application-entry" key={item.id}>
+            <h3>{item.name} · {item.code} · {item.active ? 'Active' : 'Inactive'}</h3>
+            {notice && <p className="public-state">Suspension scheduled for {new Date(notice.effective_at).toLocaleString()}. {notice.reason}</p>}
+            {notice && <button type="button" className="link" disabled={busy} onClick={() => {
+              const form = new FormData()
+              form.set('institutionId', item.id)
+              void handleAction('cancel-suspension', form)
+            }}>Cancel scheduled suspension</button>}
+            {item.institution_appeals?.map(appeal => <p key={appeal.id}>Appeal: {appeal.reason}</p>)}
+            {item.active && !notice && <form onSubmit={event => {
+              event.preventDefault()
+              const form = new FormData(event.currentTarget)
+              const effectiveAt = new Date(String(form.get('effectiveAt')))
+              if (!Number.isFinite(effectiveAt.valueOf())) {
+                setStatus('Choose an effective date and time.')
+                return
+              }
+              form.set('effectiveAt', effectiveAt.toISOString())
+              form.set('institutionId', item.id)
+              void handleAction('schedule-suspension', form)
+            }}>
+              <label>Suspension date and time (local)<input name="effectiveAt" type="datetime-local" required /></label>
+              <label>Notice reason<textarea name="reason" maxLength={2000} required /></label>
+              <button className="public-button" disabled={busy}>Schedule suspension</button>
+            </form>}
+            <form onSubmit={event => {
+              event.preventDefault()
+              const form = new FormData(event.currentTarget)
+              const action = item.active ? 'suspend' : 'reactivate'
+              if (item.active && !window.confirm('Suspend this institution immediately?')) return
+              form.set('institutionId', item.id)
+              void handleAction(action, form)
+            }}>
+              <label>{item.active ? 'Emergency suspension reason' : 'Reactivation reason'}<textarea name="reason" maxLength={2000} required /></label>
+              <button className="public-button" disabled={busy}>{item.active ? 'Suspend immediately' : 'Reactivate institution'}</button>
+            </form>
+          </article>
+        })}
       </section>}
       {!reviewer && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>

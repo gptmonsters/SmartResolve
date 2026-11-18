@@ -126,3 +126,17 @@ assert.equal((await action(applicantToken, 'activate', { applicationId })).statu
 assert.equal((await action(applicantToken, 'activate', { applicationId })).status, 400)
 assert.equal((await action(reviewerToken, 'directory')).data.institutions[0].active, true)
 globalThis.console.log('Application, private evidence, platform review, school code, and MFA activation passed.')
+
+const directory = await action(reviewerToken, 'directory')
+const institutionId = directory.data.institutions[0].id
+const effectiveAt = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+assert.equal((await action(applicantToken, 'schedule-suspension', { institutionId, effectiveAt, reason: 'Unauthorized' })).status, 403)
+assert.equal((await action(reviewerToken, 'schedule-suspension', { institutionId, effectiveAt, reason: 'Advance notice fixture' })).status, 200)
+const planned = await action(applicantToken, 'status')
+assert.ok(planned.data.applications[0].institutions.institution_suspension_notices.some(notice => notice.reason === 'Advance notice fixture' && notice.cancelled_at === null))
+assert.equal((await action(reviewerToken, 'cancel-suspension', { institutionId })).status, 200)
+assert.equal((await action(reviewerToken, 'suspend', { institutionId, reason: 'Emergency fixture' })).status, 200)
+assert.equal((await action(applicantToken, 'appeal', { institutionId, reason: 'Remediation fixture' })).status, 200)
+assert.equal((await action(reviewerToken, 'directory')).data.institutions[0].institution_appeals[0].reason, 'Remediation fixture')
+assert.equal((await action(reviewerToken, 'reactivate', { institutionId, reason: 'Appeal reviewed' })).status, 200)
+globalThis.console.log('Notice visibility, reviewer-only scheduling, cancellation, suspension, appeal and reactivation passed.')
