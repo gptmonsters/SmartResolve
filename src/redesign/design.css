@@ -7,6 +7,7 @@
   --text: #172b23;
   --subtle: #52645d;
   --border: #e2e8e5;
+  --control-border: #74877e;
   --line: #edf1ee;
   --tint: #e8f5ef;
   --brand-text: #075e42;
@@ -35,6 +36,7 @@
   --text: #edf6f1;
   --subtle: #a8bfb4;
   --border: #364c42;
+  --control-border: #81988e;
   --line: #2a4237;
   --tint: #244736;
   --brand-text: #86e5bd;
@@ -53,6 +55,7 @@
     --text: #edf6f1;
     --subtle: #a8bfb4;
     --border: #364c42;
+    --control-border: #81988e;
     --line: #2a4237;
     --tint: #244736;
     --brand-text: #86e5bd;
@@ -72,8 +75,8 @@
 .sr h3 { font-weight: 710; font-size: 1rem; }
 .sr p, .sr small { color: var(--subtle); }
 .sr a { color: var(--brand-text); }
-.sr :is(a,button,input,select,textarea,summary):focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
-.sr :is(input,select,textarea) { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 9px; min-width: 0; max-width: 100%; padding: .55rem .7rem; font: inherit; min-height: 42px; }
+.sr :is(a,button,input,select,textarea,summary):focus-visible { outline: 3px solid var(--brand-text); outline-offset: 3px; }
+.sr :is(input,select,textarea) { background: var(--surface); color: var(--text); border: 1px solid var(--control-border); border-radius: 9px; min-width: 0; max-width: 100%; padding: .55rem .7rem; font: inherit; min-height: 42px; }
 .sr textarea { resize: vertical; }
 .sr input:is([type='radio'],[type='checkbox']) { min-height: auto; accent-color: var(--brand); }
 .sr input::placeholder { color: var(--subtle); }
