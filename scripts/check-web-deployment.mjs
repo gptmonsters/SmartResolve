@@ -60,6 +60,12 @@ try {
           return
         }
         if (path === '/auth/v1/user' && req.method() === 'GET') reviewerMfaRequests += 1
+        if (payload.includes('name="action"\r\n\r\nmanagement')) {
+          await route.fulfill({ json: { role: 'first_admin', units: [], categories: [], permissions: [], enrollments: [
+            { id: 'fixture-staff', full_name: 'Fixture Staff', email: 'staff@example.test', role: 'officer', activated_at: null, expires_at: '2099-01-01T00:00:00Z' },
+          ] }, headers })
+          return
+        }
         const data = payload.includes('name="action"\r\n\r\napplications') ? { applications: [{ id: 'fixture-review', name: 'Reviewer Fixture School', status: 'pending' }] }
           : payload.includes('name="action"\r\n\r\ndirectory') ? { institutions: [] }
           : payload.includes('name="action"\r\n\r\nstatus') ? { applications: [] }
@@ -187,6 +193,10 @@ try {
       await page.getByRole('button', { name: 'Save enrollment' }).click()
       await page.getByText('Saved.', { exact: true }).waitFor()
       await page.getByRole('button', { name: 'Staff & permissions' }).click()
+      await page.getByText('Fixture Staff', { exact: true }).waitFor()
+      await page.getByText('Manage pending enrollment', { exact: true }).click()
+      await page.getByRole('button', { name: 'Send staff invitation' }).click()
+      await page.getByText('Invitation sent.', { exact: true }).waitFor()
       await page.getByRole('button', { name: 'Add staff', exact: true }).click()
       await page.getByLabel('Role', { exact: false }).selectOption('officer')
       assert.equal(await page.getByLabel('Matric number').count(), 0)
