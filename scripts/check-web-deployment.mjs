@@ -190,7 +190,7 @@ try {
       await page.getByRole('button', { name: 'Open reviewer navigation' }).click()
       await page.getByRole('navigation', { name: 'Reviewer navigation' }).getByRole('button', { name: 'Institution applications' }).click()
       await page.getByRole('heading', { name: /Reviewer Fixture School/ }).waitFor()
-      await page.getByLabel('Theme').selectOption('dark')
+      await page.locator('.sr-reviewer-shell').getByLabel('Theme').selectOption('dark')
       await page.getByRole('button', { name: 'Open reviewer navigation' }).click()
       const reviewerNav = page.getByRole('navigation', { name: 'Reviewer navigation' })
       for (const label of ['Overview', 'Institution applications', 'Institution directory', 'Appeals', 'Platform security', 'Platform operations', 'Platform analytics']) {
