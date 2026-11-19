@@ -129,7 +129,7 @@ export function DesignApp() {
   const workspaces = <label className="sr-workspace-picker"><span className="sr-only">Demo workspace</span><select aria-label="Demo workspace" value={role ?? 'public'} onChange={event => {
     window.location.hash = event.target.value === 'public' ? '#/' : '#/' + event.target.value + '/overview'
   }}><option value="public">Public website</option>{Object.entries(roles).map(([key,value]) => <option key={key} value={key}>{value.label}</option>)}</select></label>
-  return <div className="sr" data-theme={theme}>
+  return <div className="sr" data-theme={theme} data-route={role ? role + '/' + key : key}>
     <a className="sr-skip" href="#sr-content" onClick={event => { event.preventDefault(); document.getElementById('sr-content')?.focus() }}>Skip to content</a>
     {role && config ? <div className="sr-shell" data-collapsed={collapsed}>
       {drawer && <button className="sr-drawer-backdrop" aria-label="Close navigation" onClick={() => setDrawer(false)} />}

@@ -96,7 +96,7 @@ function actionsFor(role: Role, row: RecordItem): DetailAction[] {
       { title: 'Write a message', fields: ['Message'] },
       ...(['Resolved','Closed'].includes(row.status) ? [{title:'Leave feedback',fields:['Rating (1–5)','Feedback note']},{title:'Request reopening',fields:['Reopening reason']}] : []),
     ]
-    if (role === 'officer') return [{ title:'Add progress update',fields:['Status','Progress note'] },{ title:'Submit resolution',fields:['Resolution note'] },{ title:'Write a message',fields:['Message'] }]
+    if (role === 'officer') return [{ title:'Add progress update',fields:['Status','Progress note'] },{ title:'Submit resolution',fields:['Resolution note'] },{ title:'Write a message',fields:['Message'] },{ title:'Add internal note',fields:['Internal note'] }]
     return [{ title:'Assign or reassign',fields:['Officer','Assignment reason'] },{ title:'Review closure',fields:['Decision','Closure reason'] },{ title:'Review reopening',fields:['Decision','Review reason'] }]
   }
   if (role === 'platform') {
@@ -104,7 +104,19 @@ function actionsFor(role: Role, row: RecordItem): DetailAction[] {
     if (row.id.startsWith('APL-')) return [{title:'Review appeal',fields:['Decision','Review reason']}]
     return [{title:'Schedule suspension',fields:['Effective date','Suspension reason']},{title:'Reactivate institution',fields:['Reactivation reason']}]
   }
-  return [{ title:'Review changes',fields:['Name','Change reason'] }]
+  if (row.id.startsWith('NBU-')) return [
+    {title:'Edit student',fields:['Full name','Matric number','Student email','Organization unit']},
+    {title:row.status === 'Suspended' ? 'Reactivate student' : 'Suspend student',fields:['Change reason']},
+  ]
+  if (row.id.startsWith('STA-')) return [
+    {title:'Edit staff details',fields:['Full name','Staff email']},
+    {title:'Review role and permissions',fields:['Role','Permission scope','Change reason']},
+    ...(row.status === 'Invited' ? [{title:'Review invitation resend',fields:['Staff email']}] : []),
+  ]
+  if (row.id.startsWith('UNIT-')) return [{title:'Edit organization unit',fields:['Unit name','Unit type','Parent unit']},{title:'Review unit deactivation',fields:['Change reason']}]
+  if (row.id.startsWith('CAT-')) return [{title:'Edit complaint category',fields:['Category name','Ordering position','Sensitive routing']},{title:'Review category deactivation',fields:['Change reason']}]
+  if (row.id.startsWith('SLA-') && row.status === 'Active') return [{title:'Edit SLA policy',fields:['Policy name','Response target','Resolution target','Escalation rule']}]
+  return []
 }
 
 function Detail({ role, row, onBack }: { role: Role; row: RecordItem; onBack: () => void }) {
@@ -127,7 +139,7 @@ function Detail({ role, row, onBack }: { role: Role; row: RecordItem; onBack: ()
       </div>
     </div>}
     {!complaint && role === 'platform' && <div className="sr-chart-grid"><section className="sr-panel sr-section"><h2>Verification evidence</h2><Empty title="No document in this preview" text="Verified reviewers will open submitted evidence here." /></section><section className="sr-panel sr-section"><h2>Review history</h2><p>Latest sample status · {row.status}</p></section></div>}
-    <section className="sr-panel sr-section"><h2>Available actions</h2><div className="sr-inline">{actionsFor(role,row).map(item => <button key={item.title} className="sr-button sr-secondary" onClick={() => { setAction(item); setReviewed(false) }}>{item.title}</button>)}</div></section>
+    {actionsFor(role,row).length > 0 && <section className="sr-panel sr-section"><h2>Available actions</h2><div className="sr-inline">{actionsFor(role,row).map(item => <button key={item.title} className="sr-button sr-secondary" onClick={() => { setAction(item); setReviewed(false) }}>{item.title}</button>)}</div></section>}
     {action && <Dialog title={action.title} onClose={() => setAction(null)}>
       {reviewed ? <p className="sr-notice" role="status">Preview reviewed. This action did not change any server data.</p> : <><p className="sr-muted">Demonstration only. No real action is sent.</p><DemoForm fields={action.fields} onReview={() => setReviewed(true)} /></>}
     </Dialog>}

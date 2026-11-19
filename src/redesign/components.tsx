@@ -70,15 +70,17 @@ export function Records({ rows, title = 'Records', onOpen, compact = false }: {
   const [status, setStatus] = useState('')
   const [category, setCategory] = useState('')
   const [since, setSince] = useState('')
+  const [priority, setPriority] = useState('')
   const [sort, setSort] = useState('latest')
   const [page, setPage] = useState(0)
+  const hasPriority = rows.some(row => row.priority)
   const availableStatuses = [...new Set(rows.map(row => row.status))]
   const availableCategories = [...new Set(rows.map(row => row.category))]
   const filtered = useMemo(() => rows.filter(row => {
     const q = query.trim().toLowerCase()
     return [row.title, row.id, row.category].some(value => value.toLowerCase().includes(q)) &&
-      (!status || row.status === status) && (!category || row.category === category) && (!since || row.date >= since)
-  }).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)), [rows, query, status, category, since, sort])
+      (!status || row.status === status) && (!category || row.category === category) && (!since || row.date >= since) && (!priority || row.priority === priority)
+  }).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : sort === 'oldest' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)), [rows, query, status, category, since, priority, sort])
   const size = compact ? 4 : 6
   const safePage = Math.min(page, Math.max(0, Math.ceil(filtered.length / size) - 1))
   const visible = filtered.slice(safePage * size, (safePage + 1) * size)
@@ -88,13 +90,14 @@ export function Records({ rows, title = 'Records', onOpen, compact = false }: {
       <label className="sr-search"><Icon name="search" size={17} /><input aria-label="Search records" placeholder="Search by name or reference" type="search" value={query} onChange={e => { setQuery(e.target.value); setPage(0) }} /></label>
       <label className="sr-visually-labeled"><span>Status</span><select aria-label="Filter status" value={status} onChange={e => { setStatus(e.target.value); setPage(0) }}><option value="">All statuses</option>{availableStatuses.map(value => <option key={value}>{value}</option>)}</select></label>
       <label className="sr-visually-labeled"><span>Category</span><select aria-label="Filter category" value={category} onChange={e => { setCategory(e.target.value); setPage(0) }}><option value="">All categories</option>{availableCategories.map(value => <option key={value}>{value}</option>)}</select></label>
+      {hasPriority && <label className="sr-visually-labeled"><span>Priority</span><select aria-label="Filter priority" value={priority} onChange={e => { setPriority(e.target.value); setPage(0) }}><option value="">All priorities</option><option>Urgent</option><option>Normal</option></select></label>}
       <label className="sr-visually-labeled"><span>From</span><input aria-label="From date" type="date" value={since} onChange={e => { setSince(e.target.value); setPage(0) }} /></label>
       <label className="sr-visually-labeled"><span>Sort</span><select aria-label="Sort records" value={sort} onChange={e => { setSort(e.target.value); setPage(0) }}><option value="latest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Name A–Z</option></select></label>
     </div>}
     {visible.length ? <table className="sr-table"><thead><tr><th scope="col">Reference & title</th><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Updated</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
       <tbody>{visible.map(row => <tr key={row.id}>
         <td><button className="sr-record-title" onClick={() => onOpen(row)}><strong>{row.title}</strong><small>{row.id}</small></button></td>
-        <td>{row.category}</td><td><Badge status={row.status} /></td><td><time dateTime={row.date}>{row.date}</time></td>
+        <td>{row.category}</td><td><div className="sr-inline"><Badge status={row.status} />{row.priority === 'Urgent' && <Badge status={row.priority} />}</div></td><td><time dateTime={row.date}>{row.date}</time></td>
         <td><button className="sr-icon" aria-label={'Open ' + row.title} onClick={() => onOpen(row)}><Icon name="chevron" size={17} /></button></td>
       </tr>)}</tbody></table> : <Empty title="No matching records" text="Try another search, category or status." />}
     {!compact && <div className="sr-pagination"><span>{filtered.length ? safePage * size + 1 : 0}–{Math.min((safePage + 1) * size, filtered.length)} of {filtered.length}</span><div>
