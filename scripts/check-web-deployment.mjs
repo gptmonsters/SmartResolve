@@ -56,7 +56,8 @@ try {
           ? { factors: [{ id: 'fixture', status: 'verified', factor_type: 'totp' }] }
           : path.endsWith('/challenge') ? { id: 'fixture-challenge' }
           : path.endsWith('/verify') ? { access_token: 'fixture-aal2' }
-          : payload.includes('institution-sign-in') ? { access_token: 'fixture-aal1', role: 'first_admin' }
+          : path === '/auth/v1/token' ? { access_token: 'fixture-enrollment', user: { email: 'student@example.test' } }
+          : payload.includes('institution-sign-in') ? { access_token: 'fixture-aal1', role: payload.includes('STUDENT-01') ? 'student' : 'first_admin' }
           : { role: 'first_admin', enrollments: [], units: [], categories: [], permissions: [] }
         await route.fulfill({ json: data, headers })
       })
@@ -80,6 +81,30 @@ try {
         await cards.first().waitFor()
       }
       globalThis.console.log('All six mobile management cards and their back links passed.')
+      let studentRequest = ''
+      await page.route('**/functions/v1/institution-onboarding', async route => {
+        const payload = route.request().postData() ?? ''
+        if (payload.includes('STUDENT-01')) studentRequest = payload
+        await route.fallback()
+      })
+      await page.goto(base + '/?ui-review=1#/account-sign-in')
+      await page.getByLabel('School code').fill('FIXTURE')
+      await page.getByLabel('Matric number').fill('STUDENT-01')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByText('Signed in to your institution account.').waitFor()
+      assert.match(studentRequest, /FIXTURE/)
+      assert.match(studentRequest, /institution-sign-in/)
+      await page.getByRole('link', { name: 'Activate an account' }).click()
+      await page.getByLabel('Official contact email').fill('student@example.test')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByLabel('School code').fill('FIXTURE')
+      await page.getByLabel('Matric number').fill('STUDENT-01')
+      await page.getByRole('button', { name: 'Activate account' }).click()
+      await page.getByText('Your institution account is activated.', { exact: true }).waitFor()
+      assert.match(studentRequest, /activate-enrollment/)
+      globalThis.console.log('Connected preview student sign-in and activation passed with tenant-scoped fixtures.')
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')

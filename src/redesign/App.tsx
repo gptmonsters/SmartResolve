@@ -1,3 +1,4 @@
+import { InstitutionApplication } from '../InstitutionApplication'
 import { useEffect, useState } from 'react'
 import { Brand, Dialog, Icon } from './components'
 import { Dashboard } from './Dashboard'
@@ -59,10 +60,29 @@ function Landing() {
   </>
 }
 
+function ConnectedAccount({ activation }: { activation: boolean }) {
+  const [account, setAccount] = useState<'student' | 'staff'>('student')
+  return <section className="sr-panel sr-section sr-public-form sr-connected-account">
+    <h1>{activation ? 'Activate your institution account' : 'Sign in to your institution'}</h1>
+    <p className="sr-notice">Connected account flow. Use the school code and account details provided by your institution.</p>
+    {activation ? <InstitutionApplication enrollment /> : <>
+      <fieldset><legend>Account type</legend><div className="sr-choice-grid">
+        <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'student'} onChange={() => setAccount('student')} />Student</label>
+        <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'staff'} onChange={() => setAccount('staff')} />Staff or admin</label>
+      </div></fieldset>
+      <InstitutionApplication key={account} memberKind={account} />
+    </>}
+    <div className="sr-inline">{activation
+      ? <RouteLink to="account-sign-in">Back to sign in</RouteLink>
+      : <RouteLink to="account-activation">Activate an account</RouteLink>}</div>
+  </section>
+}
+
 function PublicPage({ page }: { page: string }) {
   const item = publicRoutes[page]
   const [account, setAccount] = useState<'student' | 'staff'>('student')
   const [reviewed, setReviewed] = useState(false)
+  if (page === 'account-sign-in' || page === 'account-activation') return <ConnectedAccount activation={page === 'account-activation'} />
   if (page === 'register') return <div className="sr-public-form"><h1>Register your institution</h1><Wizard kind="institution" /><RouteLink to="status">Check application status</RouteLink></div>
   if (page === 'home') return <Landing />
   if (!item) return <section className="sr-panel sr-section sr-public-form"><h1>Page unavailable</h1><RouteLink to="">Return to home</RouteLink></section>
@@ -75,8 +95,9 @@ function PublicPage({ page }: { page: string }) {
       </div></fieldset>
       <DemoForm key={account} fields={['Institution code',account === 'student' ? 'Matric number' : 'Verified school email','Password']} button="Review sign-in" onReview={() => setReviewed(true)} />
       <div className="sr-inline"><RouteLink to="activation">Activate account</RouteLink><RouteLink to="recovery">Forgot password?</RouteLink></div>
-      <p className="sr-muted">Use sample entries here. For your real account, open the <a href="/#sign-in">connected sign-in</a>.</p>
+      <p className="sr-muted">Use sample entries here. For your real account, open the <a href="#/account-sign-in">connected sign-in</a>.</p>
     </>}
+    {page === 'activation' && <RouteLink to="account-activation">Open connected activation</RouteLink>}
     {page === 'mfa' && <form className="sr-form" onSubmit={event => { event.preventDefault(); setReviewed(true) }}>
       <label className="sr-field">Authenticator code<input required inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" /></label><button className="sr-button sr-primary">Review verification</button>
     </form>}
@@ -164,8 +185,8 @@ export function DesignApp() {
       </div>
     </div> : <>
       <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
-      <main id="sr-content" tabIndex={-1} className="sr-public-main"><div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div><PublicPage key={key} page={key} /></main>
-      <footer className="sr-public-footer"><Brand /><a href="#/status">Application status</a><a href="#/support">Contact and support</a><a href="/#sign-in">Connected app</a></footer>
+      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} /></main>
+      <footer className="sr-public-footer"><Brand /><a href="#/status">Application status</a><a href="#/support">Contact and support</a><a href="#/account-sign-in">Connected sign-in</a></footer>
     </>}
     {search && <Dialog title="Find a workspace page" onClose={() => setSearch(false)}>
       <label className="sr-field">Search pages<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
