@@ -1,7 +1,7 @@
 import { Wizard } from './redesign/forms'
 import { useCallback, useState } from 'react'
 import { InstitutionManager } from './InstitutionManager'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
 const developmentPreview = ["https://smart-resolve-omega.vercel.app", "https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app', 'https://smart-resolve-git-phase-a-ui-redesign-uknow-users-projects.vercel.app'].includes(window.location.origin)
@@ -40,7 +40,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderReviewerWorkspace?: (content: ReactNode, counts: { pending: number; approved: number; institutions: number }) => ReactNode }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -239,7 +239,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
 
   if (!endpoint || !key) return <p className="public-state">Applications are unavailable in this environment.</p>
 
-  return <div className="application-flow">
+  const content = <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
       {!memberKind && <h2>{creatingAccount ? (enrollment ? 'Create your institution account' : 'Create an applicant account') : reviewer ? 'Platform reviewer sign-in' : enrollment ? 'Sign in to activate your account' : 'Sign in as an applicant'}</h2>}
@@ -308,7 +308,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         <InstitutionManager load={loadManagement}
           change={(action, form) => applicationRequest(action, token, form)} />
       </>}
-      {!management && !memberKind && !enrollment && (!reviewer || assured) && <section>
+      {!management && !memberKind && !enrollment && (!reviewer || assured) && <section data-review-section={reviewer ? 'applications' : undefined}>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
         {applications.map(item => {
@@ -357,7 +357,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         </article>
         })}
       </section>}
-      {reviewer && assured && <section><h2>Institution directory</h2>
+      {reviewer && assured && <section data-review-section="institutions"><h2>Institution directory</h2>
         {institutions.map(item => {
           const notice = currentNotice(item.institution_suspension_notices)
           return <article className="application-entry" key={item.id}>
@@ -411,6 +411,14 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
       </form>)}
     </>}
   </div>
+  if (reviewer && assured && renderReviewerWorkspace) {
+    return renderReviewerWorkspace(content, {
+      pending: applications.filter(item => item.status === 'pending').length,
+      approved: applications.filter(item => item.status === 'approved').length,
+      institutions: institutions.length,
+    })
+  }
+  return content
 }
 
 const reviewerRecoveryKey = 'smartresolve-reviewer-recovery'

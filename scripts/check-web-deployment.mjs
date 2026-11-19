@@ -60,7 +60,9 @@ try {
           return
         }
         if (path === '/auth/v1/user' && req.method() === 'GET') reviewerMfaRequests += 1
-        const data = payload.includes('name="action"\r\n\r\nstatus') ? { applications: [] }
+        const data = payload.includes('name="action"\r\n\r\napplications') ? { applications: [{ id: 'fixture-review', name: 'Reviewer Fixture School', status: 'pending' }] }
+          : payload.includes('name="action"\r\n\r\ndirectory') ? { institutions: [] }
+          : payload.includes('name="action"\r\n\r\nstatus') ? { applications: [] }
           : payload.includes('name="action"\r\n\r\napply') ? { id: 'fixture-application' }
           : path === '/auth/v1/user' && req.method() === 'PUT' ? {}
           : path === '/auth/v1/user'
@@ -182,6 +184,13 @@ try {
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
       await page.getByLabel('Authenticator code').waitFor()
       assert.equal(await page.getByRole('heading', { name: 'Institution applications', exact: true }).count(), 0)
+      await page.getByLabel('Authenticator code').fill('123456')
+      await page.getByRole('button', { name: 'Verify code' }).click()
+      await page.getByRole('navigation', { name: 'Reviewer navigation' }).waitFor({ state: 'attached' })
+      await page.getByRole('heading', { name: 'Platform overview' }).waitFor()
+      await page.getByRole('button', { name: 'Review applications' }).click()
+      await page.getByRole('heading', { name: /Reviewer Fixture School/ }).waitFor()
+
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')
