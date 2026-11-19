@@ -242,7 +242,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         <label>Password<input name="password" type="password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} minLength={8} required /></label>
         <button className="public-button" disabled={busy}>{creatingAccount ? 'Create account' : 'Sign in'}</button>
       </form>
-      {reviewer && <a href="#reviewer-forgot">Forgot password?</a>}
+      {reviewer && <a href="/#reviewer-forgot">Forgot password?</a>}
       {!reviewer && !memberKind && <button type="button" className="link" disabled={busy} onClick={() => {
         setStatus('')
         setCreatingAccount(value => !value)

@@ -203,6 +203,7 @@ try {
   const axePath = join(env.RUNNER_TEMP, 'smartresolve-browser/node_modules/axe-core/axe.min.js')
   const auditPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
   await auditPage.goto(url)
+  await auditPage.getByRole('link', { name: 'Skip to content' }).waitFor()
   await auditPage.keyboard.press('Tab')
   assert.equal(await auditPage.locator(':focus').innerText(), 'Skip to content')
   await auditPage.keyboard.press('Enter')
