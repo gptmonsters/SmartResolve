@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { Buffer, File } from 'node:buffer'
 import { env } from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
-import { URL } from 'node:url'
+import { URL, URLSearchParams } from 'node:url'
 
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = env
 assert.equal(new URL(API_URL).hostname, '127.0.0.1')
@@ -183,3 +183,48 @@ for (let attempt = 0; attempt < 8; attempt++) {
 }
 assert.equal((await action(null, 'institution-sign-in', signInFields)).status, 401)
 globalThis.console.log('Student and staff login, cross-school rejection, MFA and rate limit passed.')
+
+const inviteEmail = randomUUID() + '@example.test'
+const pendingBatch = JSON.stringify([
+  { full_name: 'Pending Student', email: 'typo-' + inviteEmail, matric: 'W5002', role: 'student' },
+  { full_name: 'Pending Officer', email: inviteEmail, role: 'officer' },
+])
+assert.equal((await action(applicantToken, 'provision', { entries: pendingBatch })).status, 201)
+const records = (await action(applicantToken, 'management')).data.enrollments
+const pendingStudent = records.find(row => row.matric === 'w5002')
+const pendingOfficer = records.find(row => row.email === inviteEmail)
+assert.equal((await action(student.token, 'update-enrollment', { enrollmentId: pendingStudent.id, name: 'Denied', email: 'denied@example.test' })).status, 403)
+const correctedEmail = 'corrected-' + inviteEmail
+assert.equal((await action(applicantToken, 'update-enrollment', { enrollmentId: pendingStudent.id, name: 'Corrected Student', email: correctedEmail })).status, 200)
+assert.equal((await action(applicantToken, 'renew-enrollment', { enrollmentId: pendingStudent.id })).status, 200)
+assert.equal((await action(applicantToken, 'renew-enrollment', { enrollmentId: managed.data.enrollments[0].id })).status, 403)
+const refreshed = (await action(applicantToken, 'management')).data.enrollments.find(row => row.id === pendingStudent.id)
+assert.equal(refreshed.email, correctedEmail)
+assert.ok(new Date(refreshed.expires_at) > new Date(pendingStudent.expires_at))
+assert.equal((await action(applicantToken, 'invite-staff', { enrollmentId: pendingStudent.id })).status, 400)
+const invited = await action(applicantToken, 'invite-staff', { enrollmentId: pendingOfficer.id })
+assert.equal(invited.status, 200, 'Staff invitation should be sent')
+assert.equal((await action(applicantToken, 'invite-staff', { enrollmentId: pendingOfficer.id })).status, 400)
+
+let mail
+for (let attempt = 0; attempt < 20; attempt++) {
+  const inbox = await (await globalThis.fetch('http://127.0.0.1:54324/api/v1/messages')).json()
+  mail = inbox.messages?.find(item => item.To.some(recipient => recipient.Address === inviteEmail))
+  if (mail) break
+  await delay(500)
+}
+assert.ok(mail, 'Invitation reaches the isolated test inbox')
+const message = await (await globalThis.fetch('http://127.0.0.1:54324/api/v1/message/' + mail.ID)).json()
+const inviteLink = [...(message.HTML ?? '').replaceAll('&amp;', '&').matchAll(/href="([^"]+)"/g)]
+  .map(match => new URL(match[1])).find(url => url.pathname === '/auth/v1/verify' && url.searchParams.get('type') === 'invite')
+assert.ok(inviteLink, 'Invitation includes the provider verification link')
+const verifiedInvite = await globalThis.fetch(API_URL + inviteLink.pathname + inviteLink.search, { redirect: 'manual' })
+const returned = new URL(verifiedInvite.headers.get('location'))
+const fragment = new URLSearchParams(returned.hash.slice(1))
+assert.equal(fragment.get('type'), 'invite')
+const newPassword = randomUUID() + '!Aa8'
+assert.equal((await call('/auth/v1/user', { method: 'PUT', token: fragment.get('access_token'), json: { password: newPassword } })).status, 200)
+const invitedSession = await call('/auth/v1/token?grant_type=password', { json: { email: inviteEmail, password: newPassword } })
+assert.equal(invitedSession.status, 200)
+assert.equal((await action(invitedSession.data.access_token, 'activate-enrollment', { schoolCode: institutionCode })).status, 200)
+globalThis.console.log('Pending record correction, renewal, staff email delivery and invited account activation passed.')
