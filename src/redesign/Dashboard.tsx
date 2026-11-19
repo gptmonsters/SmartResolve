@@ -168,7 +168,7 @@ function Reports({ role }: { role: Role }) {
   return <>
     <section className="sr-panel sr-section"><div className="sr-form-grid">
       <label className="sr-field">Date range<select value={range} onChange={e => setRange(e.target.value)}><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></label>
-      <label className="sr-field">{role === 'platform' ? 'Institution type' : 'Category'}<select value={department} onChange={e => setDepartment(e.target.value)}><option value="">All</option>{[...new Set(current.map(row => row.category))].map(value => <option key={value}>{value}</option>)}</select></label></div>
+      <label className="sr-field">{role === 'platform' ? 'Institution type' : 'Category'}<select aria-label={role === 'platform' ? 'Institution type' : 'Category'} value={department} onChange={e => setDepartment(e.target.value)}><option value="">All</option>{[...new Set(current.map(row => row.category))].map(value => <option key={value}>{value}</option>)}</select></label></div>
       <div className="sr-inline"><button className="sr-button sr-secondary" disabled={!rows.length} onClick={() => setExportType('CSV')}><Icon name="download" size={16} />Review CSV export</button><button className="sr-button sr-secondary" disabled={!rows.length} onClick={() => setExportType('PDF')}><Icon name="download" size={16} />Review PDF export</button></div>
     </section>
     <div className="sr-chart-grid"><section className="sr-panel sr-section"><h2>{role === 'platform' ? 'Onboarding outcomes' : 'Resolution outcomes'}</h2><Chart rows={rows} platform={role === 'platform'} /></section><section className="sr-panel sr-section"><h2>Category distribution</h2><CategoryBreakdown rows={rows} /></section></div>
