@@ -160,7 +160,7 @@ try {
       await page.getByLabel('Authenticator code').fill('123456')
       await page.getByRole('button', { name: 'Verify code' }).click()
       await manage.click()
-      await page.locator('.management-card').first().waitFor()
+      await page.getByRole('button', { name: 'Add student', exact: true }).waitFor()
       globalThis.console.log('Connected preview first-time MFA and management gating passed with mocked Supabase responses.')
       await page.goto(base + '/?ui-review=1#/register')
       await page.getByLabel('Official contact email').fill('student@example.test')
