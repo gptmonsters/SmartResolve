@@ -62,17 +62,17 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
       </>}
       {route === 'sign-in' && <section className="public-card">
         <h1>Sign in to SmartResolve</h1>
-        <fieldset className="account-choice">
+        <fieldset className="account-choice account-cards">
           <legend>Account type</legend>
-          <label><input type="radio" name="account" checked={account === 'student'} onChange={() => setAccount('student')} /> Student</label>
-          <label><input type="radio" name="account" checked={account === 'staff'} onChange={() => setAccount('staff')} /> Staff or admin</label>
+          <label><input type="radio" name="account" checked={account === 'student'} onChange={() => setAccount('student')} /> <span><strong>Student</strong><small>School code and matric number</small></span></label>
+          <label><input type="radio" name="account" checked={account === 'staff'} onChange={() => setAccount('staff')} /> <span><strong>Staff or admin</strong><small>School code and school email</small></span></label>
         </fieldset>
         <p>{account === 'student' ? 'Use your institution code, matric number, and password.' : 'Use your institution code, verified email, and password. Administrators also complete multi-factor authentication.'}</p>
         <InstitutionApplication key={account} memberKind={account} />
-        <div className="public-actions">
-          <a href="#enrollment">Activate an institution account</a>
-          <a href="#recover">Forgot password?</a>
-        </div>
+        <nav className="management-grid" aria-label="Account help">
+          <a className="management-card" href="#enrollment"><strong>Activate an institution account</strong><span>Use the verified email registered by your institution.</span><span className="management-card-arrow" aria-hidden="true">→</span></a>
+          <a className="management-card" href="#recover"><strong>Forgot password?</strong><span>Get help recovering access to your account.</span><span className="management-card-arrow" aria-hidden="true">→</span></a>
+        </nav>
       </section>}
       {route === 'staff-invite' && <section className="public-card"><h1>Accept your staff invitation</h1><StaffInvitation /></section>}
       {route === 'enrollment' && <section className="public-card"><h1>Activate your institution account</h1>

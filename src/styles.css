@@ -148,3 +148,11 @@ h2 { font-size: 1.13rem; font-weight: 750; }
   .management-grid { grid-template-columns: 1fr; }
   .management-card { min-height: auto; }
 }
+
+.account-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.account-cards label { min-width: 0; cursor: pointer; align-items: flex-start; border: 1px solid #c9e3d6; border-radius: 12px; padding: 12px; background: #f0faf5; }
+.account-cards label:has(input:checked) { border-color: #087150; background: #e0f4e9; }
+.account-cards input { margin-top: 4px; }
+.account-cards small { display: block; color: #405950; font-size: .78rem; }
+.public-card a.management-card { text-decoration: none; }
+@media (max-width: 380px) { .account-cards { grid-template-columns: 1fr; } }

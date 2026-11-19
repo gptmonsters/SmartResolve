@@ -49,6 +49,10 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
   const [challenge, setChallenge] = useState<MfaChallenge | null>(null)
   const [assured, setAssured] = useState(false)
   const [management, setManagement] = useState(false)
+  const [workspaceView, setWorkspaceView] = useState<'applications' | 'directory' | 'apply' | null>(null)
+  const [recordId, setRecordId] = useState<string | null>(null)
+  const applicantWorkspace = !memberKind && !enrollment && !reviewer
+  const canApply = !applications.some(item => item.status === 'pending' || item.status === 'approved')
   const [activated, setActivated] = useState(false)
   const [enrollmentRole, setEnrollmentRole] = useState('student')
   const [signedInEmail, setSignedInEmail] = useState('')
@@ -216,6 +220,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
       const result = await applicationRequest('apply', token, form)
       setApplications(items => [{ id: result.id, name: String(form.get('name')).trim(), status: 'pending' }, ...items])
       target.reset()
+      setWorkspaceView('applications')
       setStatus('Application received.')
     } catch {
       setStatus('The application could not be submitted. Check your sign-in and evidence file.')
@@ -251,6 +256,8 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         setApplications([])
         setInstitutions([])
         setManagement(false)
+        setWorkspaceView(null)
+        setRecordId(null)
         setActivated(false)
         setSignedInEmail('')
         setMemberRole('')
@@ -285,7 +292,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         {enrollmentRole === 'admin' && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator</button>}
         <button className="public-button" disabled={busy || challenge !== null || (enrollmentRole === 'admin' && !assured)}>Activate account</button>
       </form>}
-      {!reviewer && !enrollment && (!memberKind || memberAdmin) && !management && <button type="button" className="public-button" disabled={busy || challenge !== null}
+      {memberKind && memberAdmin && !management && <button type="button" className="public-button" disabled={busy || challenge !== null}
         onClick={() => {
           if (assured) setManagement(true)
           else void handleAction('mfa', new FormData())
@@ -295,10 +302,42 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         <InstitutionManager load={loadManagement}
           change={(action, form) => applicationRequest(action, token, form)} />
       </>}
-      {!management && !memberKind && !enrollment && (!reviewer || assured) && <section>
+      {!management && !memberKind && !enrollment && (!reviewer || assured) && !workspaceView &&
+        <nav className="management-grid" aria-label={reviewer ? 'Platform reviewer tasks' : 'Institution tasks'}>
+          <button type="button" className="management-card" onClick={() => setWorkspaceView('applications')}>
+            <strong>{reviewer ? 'Review applications' : 'Application status'}</strong>
+            <span>{reviewer ? 'Open submissions, check evidence and make a decision.' : 'Check your application, school code or First Admin activation.'}</span>
+            <span className="management-card-arrow" aria-hidden="true">→</span>
+          </button>
+          {reviewer && <button type="button" className="management-card" onClick={() => setWorkspaceView('directory')}>
+            <strong>Institution directory</strong><span>Open an institution to manage suspensions and appeals.</span>
+            <span className="management-card-arrow" aria-hidden="true">→</span>
+          </button>}
+          {applicantWorkspace && canApply && <button type="button" className="management-card" onClick={() => setWorkspaceView('apply')}>
+            <strong>Apply for your institution</strong><span>Provide the institution details and upload proof of authority.</span>
+            <span className="management-card-arrow" aria-hidden="true">→</span>
+          </button>}
+          {applicantWorkspace && applications.some(item => item.institution_admin_activations?.consumed_at) &&
+            <button type="button" className="management-card" disabled={busy || challenge !== null} onClick={() => {
+              if (assured) setManagement(true)
+              else void handleAction('mfa', new FormData())
+            }}>
+              <strong>{assured ? 'Manage institution accounts' : 'Verify with authenticator to manage accounts'}</strong>
+              <span>Open student and staff administration.</span><span className="management-card-arrow" aria-hidden="true">→</span>
+            </button>}
+        </nav>}
+      {!management && workspaceView && <button type="button" className="link management-back" disabled={busy} onClick={() => {
+        setRecordId(null)
+        setWorkspaceView(null)
+      }}>← {reviewer ? 'Back to reviewer tasks' : 'Back to institution tasks'}</button>}
+      {!management && workspaceView === 'applications' && !memberKind && !enrollment && (!reviewer || assured) && <section className="management-panel">
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
-        {applications.map(item => {
+        {recordId && <button type="button" className="link management-back" disabled={busy} onClick={() => setRecordId(null)}>← Back to applications</button>}
+        {applications.filter(item => !recordId || item.id === recordId).map(item => {
+          if (!recordId) return <button type="button" className="management-card" key={item.id} onClick={() => setRecordId(item.id)}>
+            <strong>{item.name}</strong><span>{item.status}</span><span className="management-card-arrow" aria-hidden="true">→</span>
+          </button>
           const notice = currentNotice(item.institutions?.institution_suspension_notices)
           const signedUp = Boolean(item.institution_admin_activations?.consumed_at)
           return <article className="application-entry" key={item.id}>
@@ -344,8 +383,14 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         </article>
         })}
       </section>}
-      {reviewer && assured && <section><h2>Institution directory</h2>
-        {institutions.map(item => {
+      {reviewer && assured && workspaceView === 'directory' && <section className="management-panel"><h2>Institution directory</h2>
+        {institutions.length === 0 && <p>No institutions yet.</p>}
+        {recordId && <button type="button" className="link management-back" disabled={busy} onClick={() => setRecordId(null)}>← Back to directory</button>}
+        {institutions.filter(item => !recordId || item.id === recordId).map(item => {
+          if (!recordId) return <button type="button" className="management-card" key={item.id} onClick={() => setRecordId(item.id)}>
+            <strong>{item.name}</strong><span>{item.code} · {item.active ? 'Active' : 'Inactive'}</span>
+            <span className="management-card-arrow" aria-hidden="true">→</span>
+          </button>
           const notice = currentNotice(item.institution_suspension_notices)
           return <article className="application-entry" key={item.id}>
             <h3>{item.name} · {item.code} · {item.active ? 'Active' : 'Inactive'}</h3>
@@ -386,7 +431,8 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
           </article>
         })}
       </section>}
-      {!management && !memberKind && !reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
+      {!management && workspaceView === 'apply' && applicantWorkspace && canApply && <form className="management-panel" onSubmit={apply}>
+        <h2>Apply for your institution</h2>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>
         <label>Institution type<select name="type" required>{types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Location<input name="location" minLength={2} maxLength={300} required /></label>

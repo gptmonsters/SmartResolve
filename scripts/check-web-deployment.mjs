@@ -56,7 +56,11 @@ try {
           ? { factors: [{ id: 'fixture', status: 'verified', factor_type: 'totp' }] }
           : path.endsWith('/challenge') ? { id: 'fixture-challenge' }
           : path.endsWith('/verify') ? { access_token: 'fixture-aal2' }
+          : path === '/auth/v1/token' ? { access_token: 'fixture-aal1', user: { email: 'admin@example.test' } }
           : payload.includes('institution-sign-in') ? { access_token: 'fixture-aal1', role: 'first_admin' }
+          : /\r?\n\r?\napplications\r?\n/.test(payload) ? { applications: [{ id: 'app-1', name: 'Fixture University', status: 'pending', institution_type: 'university', location: 'Test City' }] }
+          : /\r?\n\r?\ndirectory\r?\n/.test(payload) ? { institutions: [{ id: 'school-1', name: 'Fixture University', code: 'FIXTURE', active: true }] }
+          : /\r?\n\r?\nstatus\r?\n/.test(payload) ? { applications: [] }
           : { role: 'first_admin', enrollments: [], units: [], categories: [], permissions: [] }
         await route.fulfill({ json: data, headers })
       })
@@ -79,7 +83,31 @@ try {
         await page.getByRole('button', { name: 'Back to management' }).click()
         await cards.first().waitFor()
       }
-      globalThis.console.log('All six mobile management cards and their back links passed.')
+      await page.goto(base + '/#platform-review')
+      await page.getByLabel('Official contact email').fill('reviewer@example.test')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByLabel('Authenticator code').fill('123456')
+      await page.getByRole('button', { name: 'Verify code' }).click()
+      await page.getByRole('button', { name: /Review applications/ }).click()
+      await page.getByRole('button', { name: /Fixture University/ }).click()
+      await page.getByRole('button', { name: 'Save decision' }).waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Schedule suspension' }).count(), 0)
+      await page.getByRole('button', { name: /Back to reviewer tasks/ }).click()
+      await page.getByRole('button', { name: /Institution directory/ }).click()
+      await page.getByRole('button', { name: /Fixture University/ }).click()
+      await page.getByRole('button', { name: 'Schedule suspension' }).waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Save decision' }).count(), 0)
+      await page.goto(base + '/#institutions')
+      await page.getByLabel('Official contact email').fill('applicant@example.test')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByRole('button', { name: /Apply for your institution/ }).click()
+      await page.getByLabel('Proof of authority').waitFor()
+      await page.getByRole('button', { name: /Back to institution tasks/ }).click()
+      await page.getByRole('button', { name: /Application status/ }).click()
+      await page.getByText('No applications yet.', { exact: true }).waitFor()
+      globalThis.console.log('Mobile task navigation passed for institution administrators, applicants and platform reviewers.')
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')
