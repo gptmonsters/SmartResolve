@@ -16,7 +16,7 @@ const modules = {
   platform: 'overview applications institutions appeals security operations reports',
 }
 const routes = [
-  ...'home sign-in activation verify-email recovery reset mfa expired unauthorized suspended appeal status first-admin staff-invite support register'.split(' '),
+  ...'home account-sign-in account-activation verify-email recovery reset mfa expired unauthorized suspended appeal status first-admin staff-invite support register'.split(' '),
   ...Object.entries(modules).flatMap(([role, screens]) => screens.split(' ').map(screen => role + '/' + screen)),
 ]
 await mkdir(screenshots, { recursive: true })
@@ -32,7 +32,7 @@ try {
       await heading.waitFor()
       assert.doesNotMatch(await heading.innerText(), /Page unavailable/i, route)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), route + ' overflow at ' + width)
-      if ([390, 1440].includes(width) && ['home','sign-in','register','student/overview','student/submit','officer/overview','admin/overview','admin/complaints','platform/overview'].includes(route)) {
+      if ([390, 1440].includes(width) && ['home','account-sign-in','register','student/overview','student/submit','officer/overview','admin/overview','admin/complaints','platform/overview'].includes(route)) {
         await page.screenshot({ path: join(screenshots, width + '-' + route.replace('/', '-') + '.png'), fullPage: true })
       }
     }
@@ -199,7 +199,7 @@ try {
   await page.getByRole('button', { name: 'Back to records' }).click()
   await page.getByRole('button', { name: 'Open Maplewood Secondary School' }).click()
   await page.getByRole('heading', { name: 'No evidence attached' }).waitFor()
-  const auditRoutes = ['sign-in', 'register', 'student/overview', 'student/submit', 'officer/assigned', 'admin/settings', 'admin/sla', 'admin/reports', 'platform/applications']
+  const auditRoutes = ['account-sign-in', 'register', 'student/overview', 'student/submit', 'officer/assigned', 'admin/settings', 'admin/sla', 'admin/reports', 'platform/applications']
   const axePath = join(env.RUNNER_TEMP, 'smartresolve-browser/node_modules/axe-core/axe.min.js')
   const auditPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
   await auditPage.goto(url)
