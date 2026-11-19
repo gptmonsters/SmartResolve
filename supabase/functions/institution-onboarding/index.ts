@@ -96,10 +96,14 @@ async function rows(table: string, parameters: Record<string, string>) {
   return response.json()
 }
 
-async function requireReviewer(userId: string, token: string) {
-  requireMfa(token)
+async function requireActiveReviewer(userId: string) {
   const reviewers = await rows('platform_reviewers', { select: 'auth_user_id', auth_user_id: 'eq.' + userId, active: 'eq.true' })
   if (reviewers.length !== 1) throw new RequestError(403, 'Platform reviewer access is required.')
+}
+
+async function requireReviewer(userId: string, token: string) {
+  requireMfa(token)
+  await requireActiveReviewer(userId)
 }
 
 async function rpc(name: string, body: Record<string, unknown>) {
@@ -280,6 +284,9 @@ Deno.serve(async request => {
           select: 'id,name,status,institution_id,created_at,institutions(code,active,institution_suspension_notices(id,reason,effective_at,applied_at,cancelled_at)),institution_admin_activations(consumed_at)', applicant_id: 'eq.' + user.id,
           order: 'created_at.desc', limit: '50',
         }) })
+      case 'reviewer-access':
+        await requireActiveReviewer(user.id)
+        return result({ allowed: true })
       case 'applications':
         await requireReviewer(user.id, token)
         return result({ applications: await rows('institution_applications', {

@@ -192,6 +192,17 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         return
       }
       const session = await request('/auth/v1/token?grant_type=password', JSON.stringify(login))
+      if (reviewer) {
+        try {
+          const access = await applicationRequest('reviewer-access', session.access_token)
+          if (access.allowed !== true) throw new Error('Reviewer access could not be confirmed.')
+        } catch (error) {
+          setStatus(error instanceof Error && error.cause === 403
+            ? 'This account does not have Platform Reviewer access.'
+            : 'Platform Reviewer access could not be checked. Try signing in again.')
+          return
+        }
+      }
       setToken(session.access_token)
       setSignedInEmail(session.user?.email ?? '')
       try {

@@ -44,6 +44,8 @@ try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
     try {
       let firstMfaSetup = false
+      let reviewerAllowed = false
+      let reviewerMfaRequests = 0
       await page.route('https://tpwcopgahxfmrjohdifi.supabase.co/**', async route => {
         const req = route.request()
         const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' }
@@ -53,6 +55,11 @@ try {
         }
         const path = new URL(req.url()).pathname
         const payload = req.postData() ?? ''
+        if (payload.includes('reviewer-access')) {
+          await route.fulfill({ status: reviewerAllowed ? 200 : 403, json: reviewerAllowed ? { allowed: true } : { error: 'Platform reviewer access is required.' }, headers })
+          return
+        }
+        if (path === '/auth/v1/user' && req.method() === 'GET') reviewerMfaRequests += 1
         const data = payload.includes('name="action"\r\n\r\nstatus') ? { applications: [] }
           : payload.includes('name="action"\r\n\r\napply') ? { id: 'fixture-application' }
           : path === '/auth/v1/user' && req.method() === 'PUT' ? {}
@@ -162,6 +169,19 @@ try {
       await page.getByRole('button', { name: 'Submit application' }).click()
       await page.getByText('Application received.', { exact: true }).waitFor()
       await page.getByText('Fixture Institution', { exact: false }).waitFor()
+      const requestsBefore = reviewerMfaRequests
+      await page.goto(base + '/?ui-review=1#/platform-review')
+      await page.getByLabel('Official contact email').fill('applicant@example.test')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByText('This account does not have Platform Reviewer access.', { exact: true }).waitFor()
+      assert.equal(await page.getByLabel('Authenticator code').count(), 0)
+      assert.equal(reviewerMfaRequests, requestsBefore)
+      reviewerAllowed = true
+      await page.getByLabel('Official contact email').fill('reviewer@example.test')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByLabel('Authenticator code').waitFor()
+      assert.equal(await page.getByRole('heading', { name: 'Institution applications', exact: true }).count(), 0)
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')
