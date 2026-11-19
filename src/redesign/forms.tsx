@@ -162,8 +162,8 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
       </>}
       {error && <p role="alert" className="sr-error">{error}</p>}
       <div className="sr-form-actions">
-        {step > 0 && <button type="button" className="sr-button sr-secondary" onClick={() => { setStep(step - 1); setError('') }}>Back</button>}
-        <button type="submit" className="sr-button sr-primary">{step === steps.length - 1 ? 'Finish demo review' : 'Continue'}<Icon name="arrow" size={17} /></button>
+        {step > 0 && <button type="button" className="sr-button sr-secondary" onClick={() => { setStep(step - 1); setError('') }}><Icon name="back" size={17} />Back</button>}
+        <button type="submit" className="sr-button sr-primary">{step === steps.length - 1 ? 'Finish demo review' : 'Continue'}<Icon name={step === steps.length - 1 ? 'check' : 'arrow'} size={17} /></button>
       </div>
     </form>
   </section>

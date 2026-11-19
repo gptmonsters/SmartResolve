@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Glyph, RecordItem } from './model'
 
-const paths: Record<Glyph | 'arrow' | 'menu' | 'search' | 'chevron' | 'sun' | 'close' | 'check' | 'upload' | 'logo', string> = {
+const paths: Record<Glyph | 'arrow' | 'menu' | 'search' | 'chevron' | 'sun' | 'close' | 'check' | 'upload' | 'logo' | 'home' | 'back' | 'moon' | 'monitor' | 'alert' | 'info' | 'download' | 'import', string> = {
   grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   file: 'M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6',
   plus: 'M12 5v14 M5 12h14',
@@ -16,6 +16,14 @@ const paths: Record<Glyph | 'arrow' | 'menu' | 'search' | 'chevron' | 'sun' | 'c
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 7v5l3 2',
   help: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2 M12 17v.1',
   folder: 'M3 5h7l2 3h9v11H3z',
+  home: 'M3 10l9-7 9 7 M5 9v11h5v-6h4v6h5V9',
+  back: 'M20 12H4 M10 6l-6 6 6 6',
+  moon: 'M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z',
+  monitor: 'M3 5h18v12H3z M12 17v4 M8 21h8',
+  alert: 'M12 3 2.5 20h19L12 3Z M12 9v4 M12 16.5v.1',
+  info: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 11v5 M12 8v.1',
+  download: 'M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4',
+  import: 'M6 3h8l4 4v14H6z M14 3v5h4 M12 18v-7 M9 14l3-3 3 3',
   arrow: 'M4 12h15 M13 6l6 6-6 6',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   search: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0 M14 14l6 6',
@@ -28,18 +36,20 @@ const paths: Record<Glyph | 'arrow' | 'menu' | 'search' | 'chevron' | 'sun' | 'c
 }
 
 export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>
 }
 
 export function Brand() {
   return <a className="sr-brand" href="#/"><span><Icon name="logo" size={23} /></span>SmartResolve</a>
 }
 
+const statusIcons = { positive: 'check', danger: 'alert', warning: 'clock', info: 'info' } as const
+
 export function Badge({ status }: { status: string }) {
   const tone = /resolved|closed|active|approved|operational|recorded/i.test(status) && !/inactive/i.test(status) ? 'positive'
     : /urgent|suspended|overdue/i.test(status) ? 'danger'
       : /pending|review|waiting|evidence/i.test(status) ? 'warning' : 'info'
-  return <span className="sr-badge" data-tone={tone}><i />{status}</span>
+  return <span className="sr-badge" data-tone={tone}><Icon name={statusIcons[tone]} size={13} />{status}</span>
 }
 
 export function Empty({ title, text }: { title: string; text: string }) {
@@ -101,8 +111,8 @@ export function Records({ rows, title = 'Records', onOpen, compact = false }: {
         <td><button className="sr-icon" aria-label={'Open ' + row.title} onClick={() => onOpen(row)}><Icon name="chevron" size={17} /></button></td>
       </tr>)}</tbody></table> : <Empty title="No matching records" text="Try another search, category or status." />}
     {!compact && <div className="sr-pagination"><span>{filtered.length ? safePage * size + 1 : 0}–{Math.min((safePage + 1) * size, filtered.length)} of {filtered.length}</span><div>
-      <button className="sr-button sr-secondary" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Previous</button>
-      <button className="sr-button sr-secondary" disabled={(safePage + 1) * size >= filtered.length} onClick={() => setPage(safePage + 1)}>Next</button>
+      <button className="sr-button sr-secondary" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}><Icon name="back" size={15} />Previous</button>
+      <button className="sr-button sr-secondary" disabled={(safePage + 1) * size >= filtered.length} onClick={() => setPage(safePage + 1)}>Next<Icon name="arrow" size={15} /></button>
     </div></div>}
   </section>
 }

@@ -125,7 +125,7 @@ function Detail({ role, row, onBack }: { role: Role; row: RecordItem; onBack: ()
   const complaint = row.id.startsWith('SR-')
   const position = stages.findIndex(stage => stage === row.status)
   return <>
-    <button className="sr-button sr-secondary" onClick={onBack}>← Back to records</button>
+    <button className="sr-button sr-secondary" onClick={onBack}><Icon name="back" size={17} />Back to records</button>
     <section className="sr-panel sr-section sr-detail-head">
       <p className="sr-muted">{row.id} · {row.category}</p><h1>{row.title}</h1>
       <div className="sr-inline"><Badge status={row.status} />{row.priority && <Badge status={row.priority} />}{row.confidential && <Badge status="Confidential" />}</div>
@@ -165,7 +165,7 @@ function Reports({ role }: { role: Role }) {
     <section className="sr-panel sr-section"><div className="sr-form-grid">
       <label className="sr-field">Date range<select value={range} onChange={e => setRange(e.target.value)}><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></label>
       <label className="sr-field">{role === 'platform' ? 'Institution type' : 'Category'}<select value={department} onChange={e => setDepartment(e.target.value)}><option value="">All</option>{[...new Set(current.map(row => row.category))].map(value => <option key={value}>{value}</option>)}</select></label></div>
-      <div className="sr-inline"><button className="sr-button sr-secondary" onClick={() => setExportType('CSV')}>Review CSV export</button><button className="sr-button sr-secondary" onClick={() => setExportType('PDF')}>Review PDF export</button></div>
+      <div className="sr-inline"><button className="sr-button sr-secondary" onClick={() => setExportType('CSV')}><Icon name="download" size={16} />Review CSV export</button><button className="sr-button sr-secondary" onClick={() => setExportType('PDF')}><Icon name="download" size={16} />Review PDF export</button></div>
     </section>
     <div className="sr-chart-grid"><section className="sr-panel sr-section"><h2>{role === 'platform' ? 'Onboarding outcomes' : 'Resolution outcomes'}</h2><Chart rows={rows} platform={role === 'platform'} /></section><section className="sr-panel sr-section"><h2>Category distribution</h2><CategoryBreakdown rows={rows} /></section></div>
     {role !== 'platform' && <section className="sr-panel sr-section"><h2>Performance indicators</h2><p>Officer performance, SLA compliance, reopen trends and student satisfaction will use authorized institutional data.</p></section>}
@@ -196,7 +196,7 @@ export function Dashboard({ role, screen }: { role: Role; screen: Screen }) {
   return <>
     <div className="sr-page-heading"><div><h1>{screen.title}</h1><p>{screen.summary}</p></div>
       {create && <div className="sr-inline"><button className="sr-button sr-primary" onClick={() => { setAction(true); setReviewed(false) }}><Icon name="plus" size={17} />{create.title}</button>
-        {key === 'students' && <button className="sr-button sr-secondary" onClick={() => setCsv(!csv)}>{csv ? 'Back to directory' : 'Import CSV'}</button>}</div>}
+        {key === 'students' && <button className="sr-button sr-secondary" onClick={() => setCsv(!csv)}><Icon name={csv ? 'back' : 'import'} size={17} />{csv ? 'Back to directory' : 'Import CSV'}</button>}</div>}
     </div>
     {csv ? <Wizard kind="csv" /> : key === 'reports' ? <Reports role={role} />
       : key === 'profile' ? <Settings groups={['Account profile','Notifications']} />

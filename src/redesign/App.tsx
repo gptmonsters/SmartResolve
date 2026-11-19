@@ -125,7 +125,7 @@ export function DesignApp() {
   const screen = config?.screens.find(item => item.key === key)
   const options = config?.screens ?? Object.entries(publicRoutes).map(([key,item]) => ({ key,title:item.title }))
   const matching = options.filter(item => item.title.toLowerCase().includes(query.toLowerCase()))
-  const themeControl = <label className="sr-theme"><Icon name="sun" size={18} /><select aria-label="Theme" value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  const themeControl = <label className="sr-theme"><Icon name={theme === 'system' ? 'monitor' : theme === 'dark' ? 'moon' : 'sun'} size={18} /><select aria-label="Theme" value={theme} onChange={event => setTheme(event.target.value as Theme)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   const workspaces = <label className="sr-workspace-picker"><span className="sr-only">Demo workspace</span><select aria-label="Demo workspace" value={role ?? 'public'} onChange={event => {
     window.location.hash = event.target.value === 'public' ? '#/' : '#/' + event.target.value + '/overview'
   }}><option value="public">Public website</option>{Object.entries(roles).map(([key,value]) => <option key={key} value={key}>{value.label}</option>)}</select></label>
@@ -160,7 +160,7 @@ export function DesignApp() {
           {screen ? <Dashboard key={role + '/' + key} role={role} screen={screen} /> : <section className="sr-panel sr-section"><h1>Page unavailable</h1><a href={'#/' + role + '/overview'}>Return to overview</a></section>}
         </main>
         {(role === 'student' || role === 'officer') && <nav className="sr-bottom-nav" aria-label="Mobile shortcuts">{config.screens.slice(0,4).map(item =>
-          <a href={'#/' + role + '/' + item.key} key={item.key} aria-current={key === item.key ? 'page' : undefined}><Icon name={item.icon} size={18} /><span>{item.key === 'submit' ? 'New' : item.key === 'assigned' || item.key === 'complaints' ? 'Cases' : item.title}</span></a>)}</nav>}
+          <a href={'#/' + role + '/' + item.key} key={item.key} aria-current={key === item.key ? 'page' : undefined}><Icon name={item.key === 'overview' ? 'home' : item.icon} size={18} /><span>{item.key === 'submit' ? 'New' : item.key === 'assigned' || item.key === 'complaints' ? 'Cases' : item.title}</span></a>)}</nav>}
       </div>
     </div> : <>
       <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
