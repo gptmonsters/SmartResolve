@@ -87,7 +87,10 @@ try {
         if (payload.includes('STUDENT-01')) studentRequest = payload
         await route.fallback()
       })
-      await page.goto(base + '/?ui-review=1#/account-sign-in')
+      await page.goto(base + '/?ui-review=1')
+      await page.getByRole('navigation', { name: 'Public navigation' }).getByRole('link', { name: 'Sign in', exact: true }).click()
+      await page.getByRole('heading', { name: 'Sign in to your institution', exact: true }).waitFor()
+      assert.equal(await page.getByRole('button', { name: 'Review sign-in' }).count(), 0)
       await page.getByLabel('School code').fill('FIXTURE')
       await page.getByLabel('Matric number').fill('STUDENT-01')
       await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')

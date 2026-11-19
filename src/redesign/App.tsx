@@ -15,7 +15,7 @@ const faq = [
 ]
 
 const publicRoutes: Record<string, { title: string; copy: string; fields?: string[]; next?: string; action?: string }> = {
-  'sign-in': { title:'Sign in to SmartResolve',copy:'Use the school code your institution gave you.' },
+  'sign-in': { title:'Sign-in demonstration',copy:'Use sample entries to review the layout.' },
   activation: { title:'Activate your student account',copy:'Use your institution code and the matric number on your school record.',fields:['Institution code','Matric number'],next:'verify-email',action:'Review activation request' },
   'verify-email': { title:'Verify your email',copy:'Open the link sent to the email your institution registered for you. This preview does not send email.' },
   recovery: { title:'Recover account access',copy:'Use the school code and verified email linked to your account.',fields:['Institution code','Verified email'],next:'reset',action:'Review recovery request' },
@@ -39,7 +39,7 @@ function Landing() {
   return <>
     <section className="sr-landing-hero">
       <div><p className="sr-eyebrow">FOR SCHOOLS AND HIGHER EDUCATION</p><h1>From concerns<br />to clear resolutions.</h1><p>Give students a trusted place to raise concerns and help your institution follow every issue through to resolution.</p>
-      <div className="sr-inline"><RouteLink to="sign-in" primary>Sign in to your institution</RouteLink><RouteLink to="register">Register an institution</RouteLink></div></div>
+      <div className="sr-inline"><RouteLink to="account-sign-in" primary>Sign in to your institution</RouteLink><RouteLink to="register">Register an institution</RouteLink></div></div>
       <div className="sr-product-card" aria-label="Example complaint tracking card">
         <div className="sr-product-head"><span className="sr-feature-icon"><Icon name="file" /></span><div><strong>Complaint tracking</strong><small>Demonstration record</small></div></div>
         <div className="sr-product-case"><small>SR-NBU-2026-000128</small><h3>Water shortage in Hostel B</h3><span>Hostel & accommodation</span></div>
@@ -51,7 +51,7 @@ function Landing() {
         <article className="sr-panel sr-section" key={title}><span className="sr-feature-icon"><Icon name={icon as 'plus' | 'file' | 'shield'} /></span><h3>{title}</h3><p>{text}</p></article>)}
     </div></section>
     <section className="sr-public-section sr-chart-grid">
-      <article className="sr-panel sr-section"><h2>For students</h2><p>Report concerns, keep track of your case and see updates when your institution responds.</p><RouteLink to="activation">Activate an account</RouteLink></article>
+      <article className="sr-panel sr-section"><h2>For students</h2><p>Report concerns, keep track of your case and see updates when your institution responds.</p><RouteLink to="account-activation">Activate an account</RouteLink></article>
       <article className="sr-panel sr-section"><h2>For institutions</h2><p>Review complaints, assign officers, monitor progress and keep a record of decisions.</p><RouteLink to="register">Register an institution</RouteLink></article>
     </section>
     <section className="sr-public-section sr-panel sr-section"><h2>Confidentiality and institutional privacy</h2><p>School accounts and records are scoped to their institution. A confidential submission restricts access to the student’s identity to authorized reviewers.</p><h3>Supported institutions</h3><div className="sr-chip-list">{['Primary schools','Secondary schools','Colleges','Polytechnics','Universities'].map(item => <span key={item}>{item}</span>)}</div></section>
@@ -184,7 +184,7 @@ export function DesignApp() {
           <a href={'#/' + role + '/' + item.key} key={item.key} aria-current={key === item.key ? 'page' : undefined}><Icon name={item.key === 'overview' ? 'home' : item.icon} size={18} /><span>{item.key === 'submit' ? 'New' : item.key === 'assigned' || item.key === 'complaints' ? 'Cases' : item.title}</span></a>)}</nav>}
       </div>
     </div> : <>
-      <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
+      <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/account-sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
       <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} /></main>
       <footer className="sr-public-footer"><Brand /><a href="#/status">Application status</a><a href="#/support">Contact and support</a><a href="#/account-sign-in">Connected sign-in</a></footer>
     </>}
