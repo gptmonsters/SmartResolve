@@ -1,3 +1,4 @@
+import { Wizard } from './redesign/forms'
 import { useCallback, useState } from 'react'
 import { InstitutionManager } from './InstitutionManager'
 import type { FormEvent } from 'react'
@@ -39,7 +40,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff' }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -208,14 +209,15 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
 
   async function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const target = event.currentTarget
-    const form = new FormData(target)
+    await submitApplication(new FormData(event.currentTarget))
+  }
+
+  async function submitApplication(form: FormData) {
     setBusy(true)
     setStatus('')
     try {
       const result = await applicationRequest('apply', token, form)
       setApplications(items => [{ id: result.id, name: String(form.get('name')).trim(), status: 'pending' }, ...items])
-      target.reset()
       setStatus('Application received.')
     } catch {
       setStatus('The application could not be submitted. Check your sign-in and evidence file.')
@@ -386,14 +388,16 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
           </article>
         })}
       </section>}
-      {!management && !memberKind && !reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
+      {!management && !memberKind && !reviewer && !enrollment && !statusOnly && !applications.some(item => item.status === 'pending' || item.status === 'approved') && (applicationWizard
+        ? <Wizard kind="institution" submitApplication={submitApplication} submitting={busy} />
+        : <form onSubmit={apply}>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>
         <label>Institution type<select name="type" required>{types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Location<input name="location" minLength={2} maxLength={300} required /></label>
         <label>Proof of authority<input name="evidence" type="file" accept="application/pdf,image/png,image/jpeg" required /></label>
         <small>PDF, PNG, or JPEG, up to 5 MB.</small>
         <button className="public-button" disabled={busy}>Submit application</button>
-      </form>}
+      </form>)}
     </>}
   </div>
 }

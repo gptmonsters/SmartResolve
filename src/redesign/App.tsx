@@ -2,7 +2,7 @@ import { InstitutionApplication, ReviewerRecovery } from '../InstitutionApplicat
 import { useEffect, useState } from 'react'
 import { Brand, Dialog, Icon } from './components'
 import { Dashboard } from './Dashboard'
-import { DemoForm, Wizard } from './forms'
+import { DemoForm } from './forms'
 import { roles } from './model'
 import type { Role, Theme } from './model'
 import './design.css'
@@ -21,8 +21,6 @@ const publicRoutes: Record<string, { title: string; copy: string; fields?: strin
   unauthorized: { title:'Access restricted',copy:'Your current account does not have access to this workspace.' },
   suspended: { title:'Institution access suspended',copy:'Contact your institution administrator for details. Authorized representatives can submit an appeal.' },
   appeal: { title:'Submit a suspension appeal',copy:'Explain the steps your institution has taken to resolve the issue.',fields:['Institution code','Appeal reason'],action:'Review appeal' },
-  status: { title:'Institution application status',copy:'Use your application reference to locate the status of a submission.',fields:['Application reference','Official contact email'],action:'Review status lookup' },
-  'first-admin': { title:'Activate the First Admin account',copy:'After institution approval, use the issued code and verified contact email. MFA is required.',fields:['Institution code','Verified email'],next:'mfa',action:'Review activation' },
   'staff-invite': { title:'Accept staff invitation',copy:'A staff invitation links your verified email to one institution.',fields:['New password','Confirm password'],action:'Review invitation acceptance' },
   support: { title:'Help and support',copy:'For help with access or a complaint, contact your institution’s student services or designated support team.',fields:['Contact email','Support topic','Message'],action:'Review support request' },
 }
@@ -83,7 +81,16 @@ function PublicPage({ page }: { page: string }) {
     {page === 'recovery' && <p>Use the verified email your institution registered for you.</p>}
     <ReviewerRecovery key={page} reset={page === 'reset'} member />
   </section>
-  if (page === 'register') return <div className="sr-public-form"><h1>Register your institution</h1><Wizard kind="institution" /><RouteLink to="status">Check application status</RouteLink></div>
+  if (['register', 'status', 'first-admin', 'platform-review'].includes(page)) {
+    const reviewer = page === 'platform-review'
+    const registration = page === 'register'
+    return <section className="sr-panel sr-section sr-public-form sr-connected-account">
+      <h1>{reviewer ? 'Platform review' : registration ? 'Register your institution' : page === 'first-admin' ? 'Activate the First Admin account' : 'Institution application status'}</h1>
+      {!reviewer && <p>Sign in with the official contact email linked to your institution application.</p>}
+      <InstitutionApplication reviewer={reviewer} applicationWizard={registration} statusOnly={!registration} />
+      {!reviewer && <RouteLink to={registration ? 'status' : 'register'}>{registration ? 'Check application status' : 'Register an institution'}</RouteLink>}
+    </section>
+  }
   if (page === 'home') return <Landing />
   if (!item) return <section className="sr-panel sr-section sr-public-form"><h1>Page unavailable</h1><RouteLink to="">Return to home</RouteLink></section>
   return <section className="sr-panel sr-section sr-public-form">
@@ -176,7 +183,7 @@ export function DesignApp() {
       </div>
     </div> : <>
       <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/account-sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
-      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation', 'recovery', 'reset'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} /></main>
+      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation', 'recovery', 'reset', 'register', 'status', 'first-admin', 'platform-review'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} /></main>
       <footer className="sr-public-footer"><Brand /><a href="#/status">Application status</a><a href="#/support">Contact and support</a><a href="#/account-sign-in">Sign in</a></footer>
     </>}
     {search && <Dialog title="Find a workspace page" onClose={() => setSearch(false)}>

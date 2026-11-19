@@ -53,7 +53,9 @@ try {
         }
         const path = new URL(req.url()).pathname
         const payload = req.postData() ?? ''
-        const data = path === '/auth/v1/user' && req.method() === 'PUT' ? {}
+        const data = payload.includes('name="action"\r\n\r\nstatus') ? { applications: [] }
+          : payload.includes('name="action"\r\n\r\napply') ? { id: 'fixture-application' }
+          : path === '/auth/v1/user' && req.method() === 'PUT' ? {}
           : path === '/auth/v1/user'
           ? { factors: firstMfaSetup ? [] : [{ id: 'fixture', status: 'verified', factor_type: 'totp' }] }
           : path === '/auth/v1/factors' ? { id: 'fixture', totp: { secret: 'DEMOSETUPKEY' } }
@@ -145,6 +147,21 @@ try {
       await manage.click()
       await page.locator('.management-card').first().waitFor()
       globalThis.console.log('Connected preview first-time MFA and management gating passed with mocked Supabase responses.')
+      await page.goto(base + '/?ui-review=1#/register')
+      await page.getByLabel('Official contact email').fill('student@example.test')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByLabel('Institution name').fill('Fixture Institution')
+      await page.getByLabel('Institution type').selectOption('Polytechnic')
+      await page.getByLabel('Location').fill('Katsina')
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await page.getByLabel('Choose attachments').setInputFiles({
+        name: 'evidence.pdf', mimeType: 'application/pdf', buffer: globalThis.Buffer.from('%PDF-1.4'),
+      })
+      await page.getByRole('button', { name: 'Continue' }).click()
+      await page.getByRole('button', { name: 'Submit application' }).click()
+      await page.getByText('Application received.', { exact: true }).waitFor()
+      await page.getByText('Fixture Institution', { exact: false }).waitFor()
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')

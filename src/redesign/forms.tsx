@@ -68,11 +68,11 @@ export function Upload({ files, onChange, single = false }: { files: File[]; onC
   </>
 }
 
-export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) {
+export function Wizard({ kind, submitApplication, submitting = false }: { kind: 'complaint' | 'institution' | 'csv'; submitApplication?: (form: FormData) => Promise<void>; submitting?: boolean }) {
   const complaint = kind === 'complaint'
   const csv = kind === 'csv'
   const [customFields] = useState(() => complaint ? readComplaintFields() : [])
-  const steps = complaint ? ['Category','Details','Attachments','Review'] : csv ? ['Select file','Validate','Review'] : ['Institution','Representative','Evidence','Review']
+  const steps = complaint ? ['Category','Details','Attachments','Review'] : csv ? ['Select file','Validate','Review'] : submitApplication ? ['Institution','Evidence','Review'] : ['Institution','Representative','Evidence','Review']
   const [step, setStep] = useState(0)
   const [values, setValues] = useState<Values>({ priority: 'Normal', privacy: 'Identified' })
   const [files, setFiles] = useState<File[]>([])
@@ -107,10 +107,18 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
   function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (complaint && step === 0 && !values.category) return setError('Choose a complaint category.')
-    if (kind === 'institution' && step === 2 && !files.length) return setError('Choose your proof of authority.')
+    if (current === 'Institution' && (values.name.trim().length < 2 || values.location.trim().length < 2)) return setError('Enter an institution name and location with at least two characters each.')
+    if (current === 'Evidence' && (!files.length || (submitApplication && !['application/pdf', 'image/png', 'image/jpeg'].includes(files[0].type)))) return setError('Choose your proof of authority.')
     if (csv && step === 0 && !csvRows.length) return setError('Upload and validate a CSV first.')
     setError('')
-    if (step === steps.length - 1) setComplete(true)
+    if (submitApplication && step === steps.length - 1) {
+      const form = new FormData()
+      form.set('name', values.name.trim())
+      form.set('location', values.location.trim())
+      form.set('type', values.type.split(' ')[0].toLowerCase())
+      form.set('evidence', files[0])
+      void submitApplication(form)
+    } else if (step === steps.length - 1) setComplete(true)
     else setStep(step + 1)
   }
   if (complete) return <section className="sr-panel sr-wizard sr-result">
@@ -119,7 +127,7 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
     <button className="sr-button sr-secondary" onClick={() => setComplete(false)}>Back to review</button>
   </section>
   return <section className="sr-panel sr-wizard">
-    <div className="sr-panel-head"><div><h2>{title}</h2><p>Step {step + 1} of {steps.length}</p></div><span className="sr-demo-chip">UI demonstration</span></div>
+    <div className="sr-panel-head"><div><h2>{title}</h2><p>Step {step + 1} of {steps.length}</p></div>{!submitApplication && <span className="sr-demo-chip">UI demonstration</span>}</div>
     <ol className="sr-steps">{steps.map((name, index) => <li key={name} aria-current={step === index ? 'step' : undefined} data-done={index < step}>
       <span>{index < step ? <Icon name="check" size={14} /> : index + 1}</span>{name}</li>)}</ol>
     <form key={current} className="sr-form" onSubmit={next}>
@@ -164,12 +172,12 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
       {current === 'Review' && <>
         {csv ? <p>{csvRows.length} student records ready to review.</p> : <dl className="sr-review">{Object.entries(values).filter(([name,value]) => value && (complaint || !['priority','privacy'].includes(name))).map(([key,value]) => <div key={key}><dt>{customFields.find(field => 'custom-' + field.id === key)?.label ?? key}</dt><dd>{value}</dd></div>)}</dl>}
         {files.length > 0 && <p>Local files: {files.map(file => file.name).join(', ')}</p>}
-        <p className="sr-notice">Review your entries. This preview does not submit information to SmartResolve.</p>
+        <p className="sr-notice">{submitApplication ? 'Review your entries before sending them to SmartResolve.' : 'Review your entries. This preview does not submit information to SmartResolve.'}</p>
       </>}
       {error && <p role="alert" className="sr-error">{error}</p>}
       <div className="sr-form-actions">
         {step > 0 && <button type="button" className="sr-button sr-secondary" onClick={() => { setStep(step - 1); setError('') }}><Icon name="back" size={17} />Back</button>}
-        <button type="submit" className="sr-button sr-primary">{step === steps.length - 1 ? 'Finish demo review' : 'Continue'}<Icon name={step === steps.length - 1 ? 'check' : 'arrow'} size={17} /></button>
+        <button type="submit" className="sr-button sr-primary" disabled={submitting}>{step === steps.length - 1 ? (submitApplication ? 'Submit application' : 'Finish demo review') : 'Continue'}<Icon name={step === steps.length - 1 ? 'check' : 'arrow'} size={17} /></button>
       </div>
     </form>
   </section>
