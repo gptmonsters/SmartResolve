@@ -1,4 +1,4 @@
-import { InstitutionApplication } from '../InstitutionApplication'
+import { InstitutionApplication, ReviewerRecovery } from '../InstitutionApplication'
 import { useEffect, useState } from 'react'
 import { Brand, Dialog, Icon } from './components'
 import { Dashboard } from './Dashboard'
@@ -16,8 +16,6 @@ const faq = [
 
 const publicRoutes: Record<string, { title: string; copy: string; fields?: string[]; next?: string; action?: string }> = {
   'verify-email': { title:'Verify your email',copy:'Open the link sent to the email your institution registered for you. This preview does not send email.' },
-  recovery: { title:'Recover account access',copy:'Use the school code and verified email linked to your account.',fields:['Institution code','Verified email'],next:'reset',action:'Review recovery request' },
-  reset: { title:'Choose a new password',copy:'Use the verified recovery link from your email when the service is connected.',fields:['New password','Confirm password'],action:'Review password change' },
   mfa: { title:'Verify your sign-in',copy:'Enter the current six-digit code shown in your authenticator app.' },
   expired: { title:'Your session has expired',copy:'Sign in again to continue in your institution workspace.' },
   unauthorized: { title:'Access restricted',copy:'Your current account does not have access to this workspace.' },
@@ -72,7 +70,7 @@ function ConnectedAccount({ activation }: { activation: boolean }) {
     </>}
     <div className="sr-inline">{activation
       ? <RouteLink to="account-sign-in">Back to sign in</RouteLink>
-      : <RouteLink to="account-activation">Activate an account</RouteLink>}</div>
+      : <><RouteLink to="account-activation">Activate an account</RouteLink><RouteLink to="recovery">Forgot password?</RouteLink></>}</div>
   </section>
 }
 
@@ -80,6 +78,11 @@ function PublicPage({ page }: { page: string }) {
   const item = publicRoutes[page]
   const [reviewed, setReviewed] = useState(false)
   if (page === 'account-sign-in' || page === 'account-activation') return <ConnectedAccount activation={page === 'account-activation'} />
+  if (page === 'recovery' || page === 'reset') return <section className="sr-panel sr-section sr-public-form sr-connected-account">
+    <h1>{page === 'reset' ? 'Choose a new password' : 'Recover account access'}</h1>
+    {page === 'recovery' && <p>Use the verified email your institution registered for you.</p>}
+    <ReviewerRecovery key={page} reset={page === 'reset'} member />
+  </section>
   if (page === 'register') return <div className="sr-public-form"><h1>Register your institution</h1><Wizard kind="institution" /><RouteLink to="status">Check application status</RouteLink></div>
   if (page === 'home') return <Landing />
   if (!item) return <section className="sr-panel sr-section sr-public-form"><h1>Page unavailable</h1><RouteLink to="">Return to home</RouteLink></section>
@@ -173,7 +176,7 @@ export function DesignApp() {
       </div>
     </div> : <>
       <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/account-sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
-      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} /></main>
+      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation', 'recovery', 'reset'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} /></main>
       <footer className="sr-public-footer"><Brand /><a href="#/status">Application status</a><a href="#/support">Contact and support</a><a href="#/account-sign-in">Sign in</a></footer>
     </>}
     {search && <Dialog title="Find a workspace page" onClose={() => setSearch(false)}>

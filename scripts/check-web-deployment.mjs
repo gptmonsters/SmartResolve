@@ -45,14 +45,15 @@ try {
     try {
       await page.route('https://tpwcopgahxfmrjohdifi.supabase.co/**', async route => {
         const req = route.request()
-        const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
+        const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' }
         if (req.method() === 'OPTIONS') {
           await route.fulfill({ status: 204, headers })
           return
         }
         const path = new URL(req.url()).pathname
         const payload = req.postData() ?? ''
-        const data = path === '/auth/v1/user'
+        const data = path === '/auth/v1/user' && req.method() === 'PUT' ? {}
+          : path === '/auth/v1/user'
           ? { factors: [{ id: 'fixture', status: 'verified', factor_type: 'totp' }] }
           : path.endsWith('/challenge') ? { id: 'fixture-challenge' }
           : path.endsWith('/verify') ? { access_token: 'fixture-aal2' }
@@ -108,6 +109,24 @@ try {
       await page.getByText('Your institution account is activated.', { exact: true }).waitFor()
       assert.match(studentRequest, /activate-enrollment/)
       globalThis.console.log('Connected preview student sign-in and activation passed with tenant-scoped fixtures.')
+      let recoveryReturn = ''
+      await page.route('**/auth/v1/recover?*', async route => {
+        recoveryReturn = new URL(route.request().url()).searchParams.get('redirect_to')
+        assert.equal(route.request().postDataJSON().code_challenge_method, 's256')
+        await route.fallback()
+      })
+      await page.goto(base + '/?ui-review=1#/account-sign-in')
+      await page.getByRole('link', { name: 'Forgot password?' }).click()
+      await page.getByLabel('Verified school email').fill('student@example.test')
+      await page.getByRole('button', { name: 'Send reset link' }).click()
+      await page.getByText('If the email is registered', { exact: false }).waitFor()
+      assert.equal(recoveryReturn, base + '/?ui-review=1&account-recovery=1')
+      await page.goto(recoveryReturn + '&code=fixture-code')
+      await page.getByLabel('New password', { exact: true }).fill('NewFixturePassword1!')
+      await page.getByLabel('Confirm new password', { exact: true }).fill('NewFixturePassword1!')
+      await page.getByRole('button', { name: 'Update password' }).click()
+      await page.getByText('Password updated.', { exact: false }).waitFor()
+      globalThis.console.log('Connected preview password recovery and reset passed with mocked Supabase responses.')
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')

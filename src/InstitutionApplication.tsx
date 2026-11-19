@@ -398,15 +398,23 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
   </div>
 }
 
-const recoveryStorageKey = 'smartresolve-reviewer-recovery'
-const recoveryPage = window.location.origin + '/?reviewer-recovery=1'
+const reviewerRecoveryKey = 'smartresolve-reviewer-recovery'
+const memberRecoveryKey = 'smartresolve-member-recovery'
+const memberRecoveryPath = '/?ui-review=1&account-recovery=1'
+const memberResetPath = '/?ui-review=1#/reset'
 const recoveryQuery = new URLSearchParams(window.location.search)
-const recoveryCallback = recoveryQuery.get('reviewer-recovery') === '1' || (
-  recoveryQuery.has('code') && localStorage.getItem(recoveryStorageKey) !== null
-)
+const memberRecoveryCallback = recoveryQuery.get('ui-review') === '1' && recoveryQuery.get('account-recovery') === '1'
+const memberRecoveryCode = memberRecoveryCallback ? recoveryQuery.get('code') : null
+const recoveryCallback = !memberRecoveryCallback && (recoveryQuery.get('reviewer-recovery') === '1' || (
+  recoveryQuery.has('code') && localStorage.getItem(reviewerRecoveryKey) !== null
+))
 const recoveryCode = recoveryCallback ? recoveryQuery.get('code') : null
 
-export function ReviewerRecovery({ reset }: { reset: boolean }) {
+export function ReviewerRecovery({ reset, member = false }: { reset: boolean; member?: boolean }) {
+  const recoveryStorageKey = member ? memberRecoveryKey : reviewerRecoveryKey
+  const recoveryPage = window.location.origin + (member ? memberRecoveryPath : '/?reviewer-recovery=1')
+  const code = member ? memberRecoveryCode : recoveryCode
+  const resetPath = member ? memberResetPath : '/#reviewer-reset'
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [complete, setComplete] = useState(false)
@@ -427,7 +435,7 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
           email: String(form.get('email')).trim(), code_challenge: challenge, code_challenge_method: 's256',
         }))
         localStorage.setItem(recoveryStorageKey, JSON.stringify({ verifier, expires: Date.now() + 30 * 60 * 1000 }))
-        setMessage('If a reviewer account exists, a reset link will arrive by email. Open it in this browser.')
+        setMessage(member ? 'If the email is registered, a reset link will arrive. Open it in this browser.' : 'If a reviewer account exists, a reset link will arrive by email. Open it in this browser.')
         setComplete(true)
         return
       }
@@ -440,18 +448,18 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
       let accessToken = recoveryToken
       if (!accessToken) {
         const pending = JSON.parse(localStorage.getItem(recoveryStorageKey) ?? 'null')
-        if (!recoveryCode || typeof pending?.verifier !== 'string' || pending.expires <= Date.now()) {
+        if (!code || typeof pending?.verifier !== 'string' || pending.expires <= Date.now()) {
           setRetry(true)
           setMessage('This link is unavailable or was opened in a different browser. Request a new reset link.')
           return
         }
         const session = await request('/auth/v1/token?grant_type=pkce', JSON.stringify({
-          auth_code: recoveryCode, code_verifier: pending.verifier,
+          auth_code: code, code_verifier: pending.verifier,
         }))
         accessToken = session.access_token
         setRecoveryToken(accessToken)
         localStorage.removeItem(recoveryStorageKey)
-        window.history.replaceState(null, '', '/#reviewer-reset')
+        window.history.replaceState(null, '', resetPath)
       }
       await request('/auth/v1/user', JSON.stringify({ password }), accessToken, 'PUT')
       await fetch(endpoint + '/auth/v1/logout?scope=global', {
@@ -480,15 +488,16 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
       {reset ? <>
         <label>New password<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
         <label>Confirm new password<input name="confirm" type="password" minLength={8} autoComplete="new-password" required /></label>
-      </> : <label>Reviewer email<input name="email" type="email" autoComplete="email" required /></label>}
+      </> : <label>{member ? 'Verified school email' : 'Reviewer email'}<input name="email" type="email" autoComplete="email" required /></label>}
       <button className="public-button" disabled={busy}>{reset ? 'Update password' : 'Send reset link'}</button>
     </form>}
-    {reset && !complete && <a href="/#reviewer-forgot">Request a new reset link</a>}
-    <a href="/#platform-review">Back to Platform Review</a>
+    {reset && !complete && <a href={member ? '#/recovery' : '/#reviewer-forgot'}>Request a new reset link</a>}
+    <a href={member ? '#/account-sign-in' : '/#platform-review'}>{member ? 'Back to sign in' : 'Back to Platform Review'}</a>
   </div>
 }
 
-if (recoveryCallback) window.history.replaceState(null, '', '/#reviewer-reset')
+if (memberRecoveryCallback) window.history.replaceState(null, '', memberResetPath)
+else if (recoveryCallback) window.history.replaceState(null, '', '/#reviewer-reset')
 else if (recoveryQuery.get('enrollment-confirmed') === '1') {
   window.history.replaceState(null, '', '/#enrollment')
 }
