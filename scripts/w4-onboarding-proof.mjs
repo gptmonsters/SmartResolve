@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { Buffer, File } from 'node:buffer'
 import { env } from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
-import { URL } from 'node:url'
+import { URL, URLSearchParams } from 'node:url'
 
 const { API_URL, ANON_KEY, SERVICE_ROLE_KEY } = env
 assert.equal(new URL(API_URL).hostname, '127.0.0.1')
