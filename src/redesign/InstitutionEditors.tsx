@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon } from './components'
+import { Dialog, Icon } from './components'
 import { readComplaintFields } from './complaintFields'
 import type { ComplaintField } from './complaintFields'
 
@@ -42,11 +42,12 @@ export function ComplaintFieldsEditor() {
   const [fields, setFields] = useState(readComplaintFields)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [fieldToDelete, setFieldToDelete] = useState<ComplaintField | null>(null)
   function update(id: string, patch: Partial<ComplaintField>) {
     setFields(current => current.map(field => field.id === id ? { ...field, ...patch } : field))
     setMessage('')
   }
-  return <form className="sr-form" onSubmit={event => {
+  return <><form className="sr-form" onSubmit={event => {
     event.preventDefault()
     const clean = fields.map(field => ({ ...field, label: field.label.trim() }))
     if (clean.some(field => !field.label) || new Set(clean.map(field => field.label.toLowerCase())).size !== clean.length) {
@@ -72,7 +73,7 @@ export function ComplaintFieldsEditor() {
       </div>
       <div className="sr-inline">
         <label className="sr-choice"><input type="checkbox" checked={field.required} onChange={event => update(field.id, { required: event.target.checked })} />Required</label>
-        <button className="sr-button sr-secondary" type="button" onClick={() => { setFields(current => current.filter(item => item.id !== field.id)); setMessage('') }}>Remove field {index + 1}</button>
+        <button className="sr-button sr-secondary" type="button" onClick={() => setFieldToDelete(field)}>Delete field {index + 1}</button>
       </div>
     </fieldset>)}
     <div className="sr-inline">
@@ -85,4 +86,17 @@ export function ComplaintFieldsEditor() {
     {error && <p className="sr-error" role="alert">{error}</p>}
     {message && <p className="sr-notice" role="status">{message}</p>}
   </form>
+    {fieldToDelete && <Dialog title="Delete complaint field?" onClose={() => setFieldToDelete(null)}>
+      <p>{fieldToDelete.label.trim() || 'This field'} will be removed from the draft. Apply the changes to remove it from the demo complaint form in this tab.</p>
+      <div className="sr-inline">
+        <button type="button" className="sr-button sr-secondary" onClick={() => setFieldToDelete(null)}>Cancel</button>
+        <button type="button" className="sr-button sr-primary" onClick={() => {
+          setFields(current => current.filter(field => field.id !== fieldToDelete.id))
+          setFieldToDelete(null)
+          setError('')
+          setMessage('Field removed from the draft. Apply to update the demo form.')
+        }}>Confirm deletion</button>
+      </div>
+    </Dialog>}
+  </>
 }
