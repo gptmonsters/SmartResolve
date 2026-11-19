@@ -290,9 +290,12 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
           if (assured) setManagement(true)
           else void handleAction('mfa', new FormData())
         }}>{assured ? 'Manage institution accounts' : 'Verify with authenticator to manage accounts'}</button>}
-      {management && assured && <InstitutionManager load={loadManagement}
-        change={(action, form) => applicationRequest(action, token, form)} />}
-      {!memberKind && !enrollment && (!reviewer || assured) && <section>
+      {management && assured && <>
+        <button type="button" className="link management-back" onClick={() => setManagement(false)}>← Back to institution account</button>
+        <InstitutionManager load={loadManagement}
+          change={(action, form) => applicationRequest(action, token, form)} />
+      </>}
+      {!management && !memberKind && !enrollment && (!reviewer || assured) && <section>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
         {applications.map(item => {
@@ -383,7 +386,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
           </article>
         })}
       </section>}
-      {!memberKind && !reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
+      {!management && !memberKind && !reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>
         <label>Institution type<select name="type" required>{types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Location<input name="location" minLength={2} maxLength={300} required /></label>

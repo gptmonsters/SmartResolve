@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { env } from 'node:process'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { URL, pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const { chromium } = await import(pathToFileURL(join(env.RUNNER_TEMP, 'smartresolve-browser', 'node_modules', 'playwright', 'index.mjs')).href)
@@ -38,6 +38,48 @@ try {
       await page.getByLabel('Reviewer email').waitFor({ timeout: 8000 })
       await page.getByRole('link', { name: 'SmartResolve' }).click()
       await page.getByRole('heading', { name: 'Report concerns. Follow their resolution.' }).waitFor({ timeout: 8000 })
+    } finally { await page.close() }
+  }
+  if (base.startsWith('http://127.0.0.1:')) {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    try {
+      await page.route('https://tpwcopgahxfmrjohdifi.supabase.co/**', async route => {
+        const req = route.request()
+        const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
+        if (req.method() === 'OPTIONS') {
+          await route.fulfill({ status: 204, headers })
+          return
+        }
+        const path = new URL(req.url()).pathname
+        const payload = req.postData() ?? ''
+        const data = path === '/auth/v1/user'
+          ? { factors: [{ id: 'fixture', status: 'verified', factor_type: 'totp' }] }
+          : path.endsWith('/challenge') ? { id: 'fixture-challenge' }
+          : path.endsWith('/verify') ? { access_token: 'fixture-aal2' }
+          : payload.includes('institution-sign-in') ? { access_token: 'fixture-aal1', role: 'first_admin' }
+          : { role: 'first_admin', enrollments: [], units: [], categories: [], permissions: [] }
+        await route.fulfill({ json: data, headers })
+      })
+      await page.goto(base + '/#sign-in')
+      await page.getByLabel('Staff or admin').check()
+      await page.getByLabel('School code').fill('FIXTURE')
+      await page.getByLabel('Verified school email').fill('admin@example.test')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByLabel('Authenticator code').fill('123456')
+      await page.getByRole('button', { name: 'Verify code' }).click()
+      await page.getByRole('button', { name: 'Manage institution accounts', exact: true }).click()
+      const cards = page.locator('.management-card')
+      await cards.first().waitFor()
+      assert.equal(await cards.count(), 6)
+      for (const [index, title] of ['Add student or staff', 'Import students', 'Enrollments', 'Admin permissions', 'Organization units', 'Complaint categories'].entries()) {
+        await cards.nth(index).click()
+        await page.getByRole('heading', { name: title, exact: true }).waitFor()
+        assert.equal(await cards.count(), 0)
+        await page.getByRole('button', { name: 'Back to management' }).click()
+        await cards.first().waitFor()
+      }
+      globalThis.console.log('All six mobile management cards and their back links passed.')
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')

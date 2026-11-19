@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 
 type Entry = { full_name: string; email: string; matric?: string; role: string; unit_id?: string }
@@ -12,6 +12,17 @@ type Workspace = {
   permissions: { account_id: string; permission_code: string }[]
 }
 const unitTypes = ['school', 'faculty', 'department', 'programme', 'level', 'section', 'class', 'arm']
+const sections = [
+  { id: 'add', title: 'Add student or staff', description: 'Register one person and assign their role.' },
+  { id: 'import', title: 'Import students', description: 'Review and upload a student CSV.' },
+  { id: 'enrollments', title: 'Enrollments', description: 'Check activation status, edit pending records or send an invitation.' },
+  { id: 'permissions', title: 'Admin permissions', description: 'Grant or revoke access for activated admins.' },
+  { id: 'units', title: 'Organization units', description: 'Set up departments, classes and other units.' },
+  { id: 'categories', title: 'Complaint categories', description: 'Add categories for reporting issues.' },
+] as const
+
+type Section = (typeof sections)[number]['id']
+
 const permissions = ['manage_accounts', 'review_complaints', 'assign_complaints', 'approve_closure']
 
 function csvPreview(source: string): { entries: Entry[]; errors: string[] } {
@@ -79,6 +90,9 @@ export function InstitutionManager({ load, change }: {
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
+  const [section, setSection] = useState<Section | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const openSection = useRef<HTMLButtonElement | null>(null)
   const [role, setRole] = useState('student')
   const [preview, setPreview] = useState<ReturnType<typeof csvPreview> | null>(null)
 
@@ -93,6 +107,17 @@ export function InstitutionManager({ load, change }: {
     })
     return () => { current = false }
   }, [load])
+
+  useEffect(() => {
+    if (section) heading.current?.focus()
+    else openSection.current?.focus()
+  }, [section])
+
+  function closeSection() {
+    setMessage('')
+    setPreview(null)
+    setSection(null)
+  }
 
   async function save(action: string, form: FormData, onSuccess?: () => void) {
     setBusy(true)
@@ -142,13 +167,35 @@ export function InstitutionManager({ load, change }: {
     void save(action, new FormData(target), () => target.reset())
   }
 
-  return <section className="application-entry">
-    <h2>Manage institution accounts</h2>
+  const currentSection = sections.find(item => item.id === section)
+
+  return <section className="institution-manager" aria-label="Institution management">
+    {!section && <h2>Manage institution accounts</h2>}
     {busy && !workspace && <p role="status">Loading institution records…</p>}
     {message && <p className="public-state" role="status">{message}</p>}
     {workspace && <>
-      <h3>Add a student or staff member</h3>
-      <form onSubmit={submitProvision}>
+      {!section && <div className="management-grid">
+        {sections.filter(item => item.id !== 'permissions' || workspace.role === 'first_admin').map(item => (
+          <button type="button" className="management-card" key={item.id}
+            onClick={event => {
+              openSection.current = event.currentTarget
+              setMessage('')
+              setSection(item.id)
+            }}
+            ref={element => {
+              if (element && openSection.current?.dataset.section === item.id) openSection.current = element
+            }}
+            data-section={item.id}>
+            <strong>{item.title}</strong>
+            <span>{item.description}</span>
+            <span className="management-card-arrow" aria-hidden="true">→</span>
+          </button>
+        ))}
+      </div>}
+      {currentSection && <div className="management-panel">
+        <button type="button" className="link management-back" disabled={busy} onClick={closeSection}>← Back to management</button>
+        <h2 tabIndex={-1} ref={heading}>{currentSection.title}</h2>
+        {section === 'add' && <form onSubmit={submitProvision}>
         <label>Role<select value={role} onChange={event => setRole(event.target.value)}>
           <option value="student">Student</option><option value="officer">Complaints Officer</option>
           {workspace.role === 'first_admin' && <option value="admin">Institution Admin</option>}
@@ -158,8 +205,8 @@ export function InstitutionManager({ load, change }: {
         {role === 'student' && <label>Matric number<input name="matric" maxLength={80} required /></label>}
         <label>Organization unit<select name="unit_id"><option value="">None</option>{workspace.units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <button className="public-button" disabled={busy}>Save enrollment</button>
-      </form>
-      <h3>Import students from CSV</h3>
+      </form>}
+      {section === 'import' && <>
       <label>CSV file<input type="file" accept=".csv,text/csv" disabled={busy} onChange={async event => {
         const file = event.target.files?.[0]
         setPreview(null)
@@ -181,7 +228,9 @@ export function InstitutionManager({ load, change }: {
         <button type="button" className="public-button" disabled={busy || preview.errors.length > 0}
           onClick={() => provision(preview.entries, () => setPreview(null))}>Import students</button>
       </>}
-      <h3>Enrollments</h3>
+      </>}
+      {section === 'enrollments' && <>
+      {workspace.enrollments.length === 0 && <p className="muted">No enrollments yet.</p>}
       <ul>{workspace.enrollments.map(item => {
         const expired = new Date(item.expires_at).getTime() <= Date.now()
         return <li className="application-entry" key={item.id}>
@@ -207,8 +256,9 @@ export function InstitutionManager({ load, change }: {
           </details>}
         </li>
       })}</ul>
-      {workspace.role === 'first_admin' && workspace.enrollments.some(item => item.role === 'admin' && item.account_id) && <>
-        <h3>Delegate administrator permissions</h3>
+      </>}
+      {section === 'permissions' && workspace.role === 'first_admin' && <>
+        {!workspace.enrollments.some(item => item.role === 'admin' && item.account_id) && <p className="muted">There are no activated admins to manage yet.</p>}
         {workspace.enrollments.filter(item => item.role === 'admin' && item.account_id).map(item => <form key={item.id} onSubmit={event => submit('account-permission', event)}>
           <input type="hidden" name="accountId" value={item.account_id ?? ''} />
           <p>{item.full_name} · {workspace.permissions.filter(permission => permission.account_id === item.account_id).map(permission => permission.permission_code.replaceAll('_',' ')).join(', ') || 'No delegated permissions'}</p>
@@ -217,7 +267,8 @@ export function InstitutionManager({ load, change }: {
           <button className="public-button" disabled={busy}>Save permission</button>
         </form>)}
       </>}
-      <h3>Organization units</h3>
+      {section === 'units' && <>
+      {workspace.units.length === 0 && <p className="muted">No organization units yet.</p>}
       <ul>{workspace.units.map(item => <li key={item.id}>{item.name} · {item.unit_type}</li>)}</ul>
       <form onSubmit={event => submit('create-unit', event)}>
         <label>Unit name<input name="name" minLength={2} maxLength={160} required /></label>
@@ -225,12 +276,16 @@ export function InstitutionManager({ load, change }: {
         <label>Parent unit<select name="parentId"><option value="">None</option>{workspace.units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <button className="public-button" disabled={busy}>Add unit</button>
       </form>
-      <h3>Complaint categories</h3>
+      </>}
+      {section === 'categories' && <>
+      {workspace.categories.length === 0 && <p className="muted">No complaint categories yet.</p>}
       <ul>{workspace.categories.map(item => <li key={item.id}>{item.name}</li>)}</ul>
       <form onSubmit={event => submit('create-category', event)}>
         <label>Category name<input name="name" minLength={2} maxLength={160} required /></label>
         <button className="public-button" disabled={busy}>Add category</button>
       </form>
+      </>}
+      </div>}
     </>}
   </section>
 }
