@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import type { FormEvent } from 'react'
 import { PublicSite } from './PublicSite'
 import './styles.css'
+import { DesignApp } from './redesign/App'
 
 type Role = 'Student' | 'Institution Admin' | 'Officer'
 type Screen = 'Dashboard' | 'Complaints' | 'New complaint' | 'Details'
@@ -168,4 +169,4 @@ function App() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('SmartResolve mount point is missing')
-createRoot(root).render(<StrictMode><PublicSite preview={<App />} /></StrictMode>)
+createRoot(root).render(<StrictMode>{new URLSearchParams(window.location.search).get('ui-review') === '1' ? <DesignApp /> : <PublicSite preview={<App />} />}</StrictMode>)
