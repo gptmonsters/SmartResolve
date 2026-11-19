@@ -43,6 +43,7 @@ try {
   if (base.startsWith('http://127.0.0.1:')) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
     try {
+      let firstMfaSetup = false
       await page.route('https://tpwcopgahxfmrjohdifi.supabase.co/**', async route => {
         const req = route.request()
         const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' }
@@ -54,7 +55,8 @@ try {
         const payload = req.postData() ?? ''
         const data = path === '/auth/v1/user' && req.method() === 'PUT' ? {}
           : path === '/auth/v1/user'
-          ? { factors: [{ id: 'fixture', status: 'verified', factor_type: 'totp' }] }
+          ? { factors: firstMfaSetup ? [] : [{ id: 'fixture', status: 'verified', factor_type: 'totp' }] }
+          : path === '/auth/v1/factors' ? { id: 'fixture', totp: { secret: 'DEMOSETUPKEY' } }
           : path.endsWith('/challenge') ? { id: 'fixture-challenge' }
           : path.endsWith('/verify') ? { access_token: 'fixture-aal2' }
           : path === '/auth/v1/token' ? { access_token: 'fixture-enrollment', user: { email: 'student@example.test' } }
@@ -127,6 +129,22 @@ try {
       await page.getByRole('button', { name: 'Update password' }).click()
       await page.getByText('Password updated.', { exact: false }).waitFor()
       globalThis.console.log('Connected preview password recovery and reset passed with mocked Supabase responses.')
+      firstMfaSetup = true
+      await page.goto(base + '/?ui-review=1#/account-sign-in')
+      await page.getByLabel('Staff or admin').check()
+      await page.getByLabel('School code').fill('FIXTURE')
+      await page.getByLabel('Verified school email').fill('admin@example.test')
+      await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await page.getByText('DEMOSETUPKEY', { exact: true }).waitFor()
+      const manage = page.getByRole('button', { name: 'Manage institution accounts', exact: true })
+      assert.equal(await manage.count(), 0)
+      assert.equal(await page.locator('.management-card').count(), 0)
+      await page.getByLabel('Authenticator code').fill('123456')
+      await page.getByRole('button', { name: 'Verify code' }).click()
+      await manage.click()
+      await page.locator('.management-card').first().waitFor()
+      globalThis.console.log('Connected preview first-time MFA and management gating passed with mocked Supabase responses.')
     } finally { await page.close() }
   }
   globalThis.console.log('Public routes and gated reviewer UI passed at desktop and phone viewport sizes.')
