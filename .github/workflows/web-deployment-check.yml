@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/web-deployment-check.yml'
+      - 'scripts/check-web-deployment.mjs'
+      - 'src/InstitutionManager.tsx'
 permissions:
   contents: read
 jobs:

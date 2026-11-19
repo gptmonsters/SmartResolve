@@ -133,3 +133,18 @@ h2 { font-size: 1.13rem; font-weight: 750; }
 .application-entry h3 { font-weight: 700; }
 .application-entry textarea { resize: vertical; }
 .application-flow code { overflow-wrap: anywhere; }
+
+.institution-manager { display: grid; gap: 15px; }
+.management-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.management-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; align-content: start; padding: 16px; text-align: left; min-height: 112px; border: 1px solid #c9e3d6; border-radius: 13px; background: #f0faf5; color: #073e2e; }
+.management-card:hover { background: #e0f4e9; border-color: #5dab8a; }
+.management-card strong { grid-column: 1; }
+.management-card > span:not(.management-card-arrow) { grid-column: 1; font-size: .85rem; color: #405950; }
+.management-card-arrow { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.15rem; }
+.management-panel { display: grid; gap: 12px; border: 1px solid #dce8e2; border-radius: 12px; padding: 16px; background: white; }
+.management-back { justify-self: start; text-align: left; }
+.management-panel summary { cursor: pointer; color: #006748; font-weight: 650; padding-block: 8px; }
+@media (max-width: 450px) {
+  .management-grid { grid-template-columns: 1fr; }
+  .management-card { min-height: auto; }
+}
