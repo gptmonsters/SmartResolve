@@ -321,5 +321,4 @@
 .sr-evidence-list { list-style: none; display: grid; gap: 8px; padding: 0; }
 .sr-evidence-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; }
 .sr-evidence-list small { display: block; color: var(--subtle); }
-.sr-evidence-preview { display: block; width: 100%; max-height: 55vh; object-fit: contain; margin-block: 12px; border: 1px solid var(--border); border-radius: 8px; }
-.sr-evidence-pdf { height: 55vh; }
+.sr-evidence-preview { display: block; background: #fff; width: 100%; max-height: 55vh; object-fit: contain; margin-block: 12px; border: 1px solid var(--border); border-radius: 8px; }

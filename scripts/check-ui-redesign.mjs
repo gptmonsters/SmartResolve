@@ -176,7 +176,7 @@ try {
   await page.getByRole('button', { name: 'Open Westfield Polytechnic' }).click()
   await page.getByRole('button', { name: 'Preview Authorization letter' }).click()
   const letter = page.getByRole('dialog', { name: 'Authorization letter' })
-  const image = letter.getByRole('img', { name: /Sample authorization letter/ })
+  const image = letter.getByRole('img', { name: /Authorization letter for Westfield Polytechnic/ })
   await image.waitFor()
   await page.waitForFunction(() => {
     const preview = document.querySelector('img.sr-evidence-preview')
@@ -185,7 +185,11 @@ try {
   await letter.getByRole('button', { name: 'Close dialog' }).click()
   await page.getByRole('button', { name: 'Preview Institutional verification record' }).click()
   const verification = page.getByRole('dialog', { name: 'Institutional verification record' })
-  assert.match(await verification.locator('object').getAttribute('data'), /verification-record\.pdf$/)
+  await verification.getByRole('img', { name: /Institutional verification record for Westfield/ }).waitFor()
+  await page.waitForFunction(() => {
+    const preview = document.querySelector('img.sr-evidence-preview')
+    return preview?.complete && preview.naturalWidth > 0 && preview.src.endsWith('verification-record-preview.svg')
+  })
   const [evidenceFile] = await Promise.all([
     page.waitForEvent('download'),
     verification.getByRole('link', { name: 'Download sample PDF' }).click(),
