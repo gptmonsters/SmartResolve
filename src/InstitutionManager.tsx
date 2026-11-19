@@ -100,9 +100,15 @@ export function InstitutionManager({ load, change }: {
     try {
       await change(action, form)
       onSuccess?.()
-      setMessage('Saved.')
+      setMessage(action === 'invite-staff' ? 'Invitation sent.' : 'Saved.')
       try { setWorkspace(await load()) } catch { setMessage('Saved. Reload this page to see the updated records.') }
     } catch (error) {
+      if (action === 'invite-staff') {
+        setMessage(error instanceof Error && error.cause === 409
+          ? 'This email already has an account. Ask the staff member to sign in on the activation page.'
+          : 'Could not send the invitation. Check that enrollment is current and wait before retrying.')
+        return
+      }
       setMessage(error instanceof Error && error.cause === 409
         ? 'A duplicate record exists. Check emails, matric numbers, or names.'
         : 'Could not save these changes. Check the values and your institution permissions.')
@@ -176,7 +182,31 @@ export function InstitutionManager({ load, change }: {
           onClick={() => provision(preview.entries, () => setPreview(null))}>Import students</button>
       </>}
       <h3>Enrollments</h3>
-      <ul>{workspace.enrollments.map(item => <li key={item.id}>{item.full_name} · {item.email} · {item.role} · {item.activated_at ? 'Active' : new Date(item.expires_at).getTime() <= Date.now() ? 'Expired' : 'Awaiting activation'}</li>)}</ul>
+      <ul>{workspace.enrollments.map(item => {
+        const expired = new Date(item.expires_at).getTime() <= Date.now()
+        return <li className="application-entry" key={item.id}>
+          <strong>{item.full_name}</strong> · {item.email} · {item.role} · {item.activated_at ? 'Active' : expired ? 'Expired' : 'Awaiting activation'}
+          {!item.activated_at && (item.role !== 'admin' || workspace.role === 'first_admin') && <details>
+            <summary>Manage pending enrollment</summary>
+            <form key={item.email + item.full_name} onSubmit={event => submit('update-enrollment', event)}>
+              <input type="hidden" name="enrollmentId" value={item.id} />
+              <label>Full name<input name="name" defaultValue={item.full_name} minLength={2} maxLength={160} required /></label>
+              <label>Email<input name="email" type="email" defaultValue={item.email} maxLength={254} required /></label>
+              <button className="public-button" disabled={busy}>Save details</button>
+            </form>
+            <button type="button" className="link" disabled={busy} onClick={() => {
+              const form = new FormData()
+              form.set('enrollmentId', item.id)
+              void save('renew-enrollment', form)
+            }}>Renew activation for 7 days</button>
+            {item.role !== 'student' && <button type="button" className="link" disabled={busy || expired} onClick={() => {
+              const form = new FormData()
+              form.set('enrollmentId', item.id)
+              void save('invite-staff', form)
+            }}>Send staff invitation</button>}
+          </details>}
+        </li>
+      })}</ul>
       {workspace.role === 'first_admin' && workspace.enrollments.some(item => item.role === 'admin' && item.account_id) && <>
         <h3>Delegate administrator permissions</h3>
         {workspace.enrollments.filter(item => item.role === 'admin' && item.account_id).map(item => <form key={item.id} onSubmit={event => submit('account-permission', event)}>

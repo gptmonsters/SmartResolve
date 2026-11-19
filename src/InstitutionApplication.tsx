@@ -489,3 +489,50 @@ if (recoveryCallback) window.history.replaceState(null, '', '/#reviewer-reset')
 else if (recoveryQuery.get('enrollment-confirmed') === '1') {
   window.history.replaceState(null, '', '/#enrollment')
 }
+
+const invitationCallback = new URLSearchParams(window.location.search).get('staff-invite') === '1'
+const invitationFragment = invitationCallback ? new URLSearchParams(window.location.hash.slice(1)) : null
+let invitationToken = invitationFragment?.get('type') === 'invite' ? invitationFragment.get('access_token') : null
+if (invitationCallback) window.history.replaceState(null, '', '/#staff-invite')
+
+export function StaffInvitation() {
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [complete, setComplete] = useState(false)
+
+  async function accept(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const password = String(form.get('password'))
+    if (password !== form.get('confirm')) {
+      setMessage('The passwords do not match.')
+      return
+    }
+    if (!invitationToken) return
+    setBusy(true)
+    setMessage('')
+    try {
+      await request('/auth/v1/user', JSON.stringify({ password }), invitationToken, 'PUT')
+      await request('/auth/v1/logout?scope=local', undefined, invitationToken).catch(() => undefined)
+      invitationToken = null
+      setComplete(true)
+      setMessage('Password saved. Continue to activation using your invited email.')
+    } catch {
+      setMessage('Unable to set the password. Open the original invitation or contact your institution.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className="application-flow">
+    {message && <p role="status">{message}</p>}
+    {endpoint && key && invitationToken && !complete ? <form onSubmit={accept}>
+      <label>New password<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
+      <label>Confirm password<input name="confirm" type="password" minLength={8} autoComplete="new-password" required /></label>
+      <button className="public-button" disabled={busy}>Save password</button>
+    </form> : <>
+      {!complete && <p>Open the complete invitation link from your email to set your password.</p>}
+      <a href="#enrollment">Continue to institution activation</a>
+    </>}
+  </div>
+}

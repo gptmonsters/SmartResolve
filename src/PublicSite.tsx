@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { InstitutionApplication, ReviewerRecovery } from './InstitutionApplication'
+import { InstitutionApplication, ReviewerRecovery, StaffInvitation } from './InstitutionApplication'
 
-type PublicRoute = 'home' | 'sign-in' | 'recover' | 'institutions' | 'platform-review' | 'reviewer-forgot' | 'reviewer-reset' | 'enrollment' | 'preview'
+type PublicRoute = 'home' | 'sign-in' | 'recover' | 'institutions' | 'platform-review' | 'reviewer-forgot' | 'reviewer-reset' | 'enrollment' | 'staff-invite' | 'preview'
 
 function currentRoute(): PublicRoute {
   switch (window.location.hash) {
     case '#sign-in': return 'sign-in'
     case '#activate': return 'enrollment'
     case '#recover': return 'recover'
+    case '#staff-invite': return 'staff-invite'
     case '#enrollment': return 'enrollment'
     case '#reviewer-forgot': return 'reviewer-forgot'
     case '#reviewer-reset': return 'reviewer-reset'
@@ -73,6 +74,7 @@ export function PublicSite({ preview }: { preview: ReactNode }) {
           <a href="#recover">Forgot password?</a>
         </div>
       </section>}
+      {route === 'staff-invite' && <section className="public-card"><h1>Accept your staff invitation</h1><StaffInvitation /></section>}
       {route === 'enrollment' && <section className="public-card"><h1>Activate your institution account</h1>
         <p>Use the email your institution registered for you. Students also need their matric number.</p>
         <InstitutionApplication key="enrollment" enrollment />

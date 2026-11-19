@@ -206,6 +206,41 @@ Deno.serve(async request => {
         if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 100) throw new RequestError(400, 'Provide between 1 and 100 records.')
         return result({ count: await rpc('provision_institution_enrollments', { p_user_id: user.id, p_entries: parsed }) }, 201)
       }
+      case 'update-enrollment':
+      case 'renew-enrollment': {
+        requireMfa(token)
+        const update = form.get('action') === 'update-enrollment'
+        const name = update ? field(form, 'name') : null
+        const email = update ? form.get('email') : null
+        if (update && (typeof email !== 'string' || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()))) {
+          throw new RequestError(400, 'Provide a valid account email.')
+        }
+        return result({ updated: await rpc('update_pending_institution_enrollment', {
+          p_user_id: user.id, p_enrollment_id: id(form, 'enrollmentId'),
+          p_full_name: name, p_email: email, p_renew: !update,
+        }) })
+      }
+      case 'invite-staff': {
+        requireMfa(token)
+        const email = await rpc('prepare_staff_invitation', {
+          p_user_id: user.id, p_enrollment_id: id(form, 'enrollmentId'),
+        })
+        const inviteRedirect = 'https://smart-resolve-omega.vercel.app/?staff-invite=1'
+        const invitation = await service('/auth/v1/invite?redirect_to=' + encodeURIComponent(inviteRedirect), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email }),
+        })
+        if (!invitation.ok) {
+          const failure = await invitation.json().catch(() => ({}))
+          if (failure.error_code === 'email_exists' || failure.error_code === 'user_already_exists') {
+            throw new RequestError(409, 'This email already has an account. Ask the recipient to sign in on the activation page.')
+          }
+          if (invitation.status === 429) throw new RequestError(429, 'Email sending is temporarily limited.')
+          throw new RequestError(502, 'The invitation could not be sent.')
+        }
+        return result({ sent: true })
+      }
       case 'activate-enrollment': {
         const matric = form.get('matric')
         const schoolCode = form.get('schoolCode')
