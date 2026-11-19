@@ -1,3 +1,4 @@
+import { SlaHistory } from './SlaHistory'
 import { ComplaintFieldsEditor, RolePermissions } from './InstitutionEditors'
 import { useState } from 'react'
 import { Badge, Dialog, Empty, Icon, Records } from './components'
@@ -207,7 +208,8 @@ export function Dashboard({ role, screen }: { role: Role; screen: Screen }) {
         : key === 'settings' ? <Settings institution groups={['Institution profile','Branding','Complaint settings','Custom complaint fields','Notifications','Service levels','Data retention','Role permissions']} />
           : key === 'help' ? <section className="sr-panel sr-section"><h2>Support resources</h2><details><summary>When should I submit a complaint?</summary><p>Use your institution’s portal for academic, facilities, billing, or student services concerns.</p></details><details><summary>Who can see a confidential complaint?</summary><p>Only authorized reviewers can access protected identity information.</p></details><a className="sr-button sr-secondary" href="#/support">Public help and support</a></section>
             : key === 'security' && role !== 'platform' ? <Settings groups={['Password and MFA','Account profile']} />
-              : <><Records rows={recordsFor(role,key)} onOpen={setRow} title={screen.title} />
+              : <><Records rows={recordsFor(role,key)} onOpen={setRow} title={key === 'sla' ? 'SLA policies' : screen.title} />
+                {key === 'sla' && <SlaHistory />}
                 {key === 'operations' && <Settings groups={['Platform settings','Feature flags','Announcements','Incident monitoring']} />}
                 {key === 'security' && role === 'platform' && <Settings groups={['Password and MFA','Role permissions']} />}</>}
     {create && action && <Dialog title={create.title} onClose={() => setAction(false)}>{reviewed ? <p className="sr-notice" role="status">This was a demonstration. No records were saved.</p> : <DemoForm fields={create.fields} onReview={() => setReviewed(true)} />}</Dialog>}

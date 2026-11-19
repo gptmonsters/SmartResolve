@@ -46,8 +46,8 @@ export function Brand() {
 const statusIcons = { positive: 'check', danger: 'alert', warning: 'clock', info: 'info' } as const
 
 export function Badge({ status }: { status: string }) {
-  const tone = /resolved|closed|active|approved|operational|recorded/i.test(status) && !/inactive/i.test(status) ? 'positive'
-    : /urgent|suspended|overdue/i.test(status) ? 'danger'
+  const tone = /resolved|closed|active|approved|operational|recorded|met target/i.test(status) && !/inactive/i.test(status) ? 'positive'
+    : /urgent|suspended|overdue|completed late|escalated/i.test(status) ? 'danger'
       : /pending|review|waiting|evidence/i.test(status) ? 'warning' : 'info'
   return <span className="sr-badge" data-tone={tone}><Icon name={statusIcons[tone]} size={13} />{status}</span>
 }
