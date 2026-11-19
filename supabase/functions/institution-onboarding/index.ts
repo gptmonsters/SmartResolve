@@ -8,6 +8,8 @@ allowedOrigins.add('https://smart-resolve-git-w4-institution-on-dff671-uknow-use
 
 allowedOrigins.add('https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app')
 
+allowedOrigins.add('https://smart-resolve-git-phase-a-ui-redesign-uknow-users-projects.vercel.app')
+
 // Existing public URL for this development project.
 allowedOrigins.add('https://smart-resolve-omega.vercel.app')
 
