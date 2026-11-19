@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Brand, Dialog, Icon } from './components'
 import { Dashboard } from './Dashboard'
 import { DemoForm, Wizard } from './forms'
-import { recordsFor, roles } from './model'
+import { roles } from './model'
 import type { Role, Theme } from './model'
 import './design.css'
 

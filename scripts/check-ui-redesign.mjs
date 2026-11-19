@@ -1,3 +1,4 @@
+/* global document, window */
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -52,6 +53,28 @@ try {
   assert.equal(await page.getByRole('dialog').count(), 0)
   await page.getByRole('navigation', { name: 'Student navigation' }).getByRole('link', { name: 'My complaints' }).click()
   await page.getByRole('heading', { name: 'My complaints', exact: true }).waitFor()
+  const search = page.getByRole('searchbox', { name: 'Search records' })
+  await search.fill('a record that does not exist')
+  await page.getByRole('heading', { name: 'No matching records' }).waitFor()
+  await search.clear()
+  const firstRecord = page.locator('.sr-record-title').first()
+  const newest = await firstRecord.innerText()
+  await page.getByLabel('Sort records').selectOption('oldest')
+  assert.notEqual(await firstRecord.innerText(), newest)
+  await firstRecord.click()
+  await page.getByRole('heading', { name: 'Available actions' }).waitFor()
+  await page.goto(url + 'student/submit')
+  const next = page.getByRole('button', { name: 'Continue' })
+  await next.click()
+  await page.getByRole('alert').getByText('Choose a complaint category.').waitFor()
+  await page.getByRole('radio', { name: 'Academic issues' }).check()
+  await next.click()
+  await page.getByLabel('Complaint title').fill('Broken classroom display')
+  await page.getByLabel('Detailed description').fill('The display in the classroom has stopped working.')
+  await next.click()
+  await next.click()
+  await page.getByRole('button', { name: 'Finish demo review' }).click()
+  await page.getByText('This demonstration did not create a real record', { exact: false }).waitFor()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Open navigation' }).click()
   await page.getByRole('navigation', { name: 'Student navigation' }).getByRole('link', { name: 'Feedback history' }).click()
