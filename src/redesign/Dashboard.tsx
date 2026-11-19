@@ -1,3 +1,4 @@
+import { EvidenceViewer } from './EvidenceViewer'
 import { downloadDemoReport } from './reportExport'
 import type { ReportFormat } from './reportExport'
 import { SlaHistory } from './SlaHistory'
@@ -142,7 +143,7 @@ function Detail({ role, row, onBack }: { role: Role; row: RecordItem; onBack: ()
         <section className="sr-panel sr-section"><h2>Messages and resolution</h2><p>{row.status === 'Closed' || row.status === 'Resolved' ? 'The assigned officer completed work and recorded a resolution.' : 'No resolution has been recorded for this sample case yet.'}</p>{row.confidential && <p className="sr-notice">Student identity is restricted for this complaint.</p>}</section>
       </div>
     </div>}
-    {!complaint && role === 'platform' && <div className="sr-chart-grid"><section className="sr-panel sr-section"><h2>Verification evidence</h2><Empty title="No document in this preview" text="Verified reviewers will open submitted evidence here." /></section><section className="sr-panel sr-section"><h2>Review history</h2><p>Latest sample status · {row.status}</p></section></div>}
+    {!complaint && role === 'platform' && <div className="sr-chart-grid">{row.id.startsWith('APP-') && <EvidenceViewer applicationId={row.id} />}<section className="sr-panel sr-section"><h2>Review history</h2><p>Latest sample status · {row.status}</p></section></div>}
     {actionsFor(role,row).length > 0 && <section className="sr-panel sr-section"><h2>Available actions</h2><div className="sr-inline">{actionsFor(role,row).map(item => <button key={item.title} className="sr-button sr-secondary" onClick={() => { setAction(item); setReviewed(false) }}>{item.title}</button>)}</div></section>}
     {action && <Dialog title={action.title} onClose={() => setAction(null)}>
       {reviewed ? <p className="sr-notice" role="status">Preview reviewed. This action did not change any server data.</p> : <><p className="sr-muted">Demonstration only. No real action is sent.</p><DemoForm fields={action.fields} onReview={() => setReviewed(true)} /></>}
