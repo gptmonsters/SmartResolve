@@ -1,3 +1,4 @@
+import { readComplaintFields } from './complaintFields'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Icon } from './components'
@@ -70,6 +71,7 @@ export function Upload({ files, onChange, single = false }: { files: File[]; onC
 export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) {
   const complaint = kind === 'complaint'
   const csv = kind === 'csv'
+  const [customFields] = useState(() => complaint ? readComplaintFields() : [])
   const steps = complaint ? ['Category','Details','Attachments','Review'] : csv ? ['Select file','Validate','Review'] : ['Institution','Representative','Evidence','Review']
   const [step, setStep] = useState(0)
   const [values, setValues] = useState<Values>({ priority: 'Normal', privacy: 'Identified' })
@@ -133,7 +135,11 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
           <Field label="Related unit"><select value={values.unit ?? ''} onChange={e => set('unit', e.target.value)}><option value="">Select a unit</option><option>Computer Science</option><option>Student Affairs</option><option>Facilities</option></select></Field>
           <Field label="Suggested priority"><select value={values.priority} onChange={e => set('priority', e.target.value)}><option>Normal</option><option>Urgent</option></select></Field>
         </div>
-        <Field label="Location or course reference" help="Example custom field, if relevant."><input value={values.reference ?? ''} onChange={e => set('reference', e.target.value)} /></Field>
+        {customFields.map(field => <Field key={field.id} label={field.label}>
+          {field.type === 'textarea'
+            ? <textarea required={field.required} rows={3} maxLength={1000} value={values['custom-' + field.id] ?? ''} onChange={e => set('custom-' + field.id, e.target.value)} />
+            : <input required={field.required} maxLength={200} value={values['custom-' + field.id] ?? ''} onChange={e => set('custom-' + field.id, e.target.value)} />}
+        </Field>)}
         <fieldset><legend>Identity visibility</legend><div className="sr-choice-grid">{['Identified','Confidential'].map(privacy =>
           <label className="sr-choice" key={privacy}><input type="radio" name="privacy" checked={values.privacy === privacy} onChange={() => set('privacy', privacy)} />{privacy}</label>)}</div>
           <p className="sr-muted">Confidential complaints restrict identity access to specifically authorized reviewers.</p></fieldset>
@@ -156,7 +162,7 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
       {current === 'Select file' && <Field label="Student CSV" help="Use the columns full_name,email,matric."><input type="file" accept=".csv,text/csv" onChange={e => void readCsv(e.target.files?.[0])} /></Field>}
       {current === 'Validate' && <><p>{csvRows.length} valid student records</p><ul>{csvRows.slice(0, 10).map((row,index) => <li key={index}>{row[0]} · {row[2]}</li>)}</ul></>}
       {current === 'Review' && <>
-        {csv ? <p>{csvRows.length} student records ready to review.</p> : <dl className="sr-review">{Object.entries(values).filter(([name,value]) => value && (complaint || !['priority','privacy'].includes(name))).map(([key,value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}
+        {csv ? <p>{csvRows.length} student records ready to review.</p> : <dl className="sr-review">{Object.entries(values).filter(([name,value]) => value && (complaint || !['priority','privacy'].includes(name))).map(([key,value]) => <div key={key}><dt>{customFields.find(field => 'custom-' + field.id === key)?.label ?? key}</dt><dd>{value}</dd></div>)}</dl>}
         {files.length > 0 && <p>Local files: {files.map(file => file.name).join(', ')}</p>}
         <p className="sr-notice">Review your entries. This preview does not submit information to SmartResolve.</p>
       </>}

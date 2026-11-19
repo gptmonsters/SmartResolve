@@ -110,6 +110,23 @@ try {
       }), route + ' content ends under the bottom navigation')
     }
   }
+  await page.goto(url + 'admin/settings')
+  await page.getByRole('button', { name: 'Role permissions', exact: true }).click()
+  assert.equal(await page.getByRole('checkbox', { name: /Review closure/ }).isDisabled(), true)
+  await page.getByLabel('Institution role').selectOption('admin')
+  assert.equal(await page.getByRole('checkbox', { name: /Review closure/ }).isChecked(), true)
+  await page.getByRole('button', { name: 'Review permissions' }).click()
+  await page.getByText('This review did not change account access', { exact: false }).waitFor()
+  await page.getByRole('button', { name: 'Custom complaint fields' }).click()
+  await page.getByRole('button', { name: 'Add field' }).click()
+  await page.getByLabel('Field label', { exact: true }).last().fill('Course code')
+  await page.getByRole('checkbox', { name: 'Required', exact: true }).last().check()
+  await page.getByRole('button', { name: 'Apply to demo form' }).click()
+  await page.getByText('Updated this browser tab’s demo complaint form.').waitFor()
+  await page.goto(url + 'student/submit')
+  await page.getByRole('radio', { name: 'Academic issues' }).check()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  assert.equal(await page.getByLabel('Course code', { exact: true }).getAttribute('required'), '')
   globalThis.console.log(routes.length + ' routes checked across five viewport sizes')
 } finally {
   await browser.close()

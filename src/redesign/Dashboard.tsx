@@ -1,3 +1,4 @@
+import { ComplaintFieldsEditor, RolePermissions } from './InstitutionEditors'
 import { useState } from 'react'
 import { Badge, Dialog, Empty, Icon, Records } from './components'
 import { DemoForm, Wizard } from './forms'
@@ -21,7 +22,7 @@ const metrics: Record<Role, { label: string; status?: string; icon: Glyph; tone:
 const settingsFields: Record<string, string[]> = {
   'Institution profile': ['Institution name','Support email','Location'],
   Branding: ['Display name','Primary brand color','Logo URL'],
-  'Complaint settings': ['Reopening window (days)','Custom complaint field','Restricted category'],
+  'Complaint settings': ['Reopening window (days)','Restricted category'],
   Notifications: ['Notification email','Email preferences'],
   'Service levels': ['Response target (hours)','Resolution target (hours)','Escalation contact'],
   'Data retention': ['Retention period (days)','Legal hold reason'],
@@ -173,12 +174,15 @@ function Reports({ role }: { role: Role }) {
   </>
 }
 
-function Settings({ groups }: { groups: string[] }) {
+function Settings({ groups, institution = false }: { groups: string[]; institution?: boolean }) {
   const [group, setGroup] = useState(groups[0])
   const [noted, setNoted] = useState(false)
   return <section className="sr-panel sr-section">
     <div className="sr-tabs" aria-label="Settings groups">{groups.map(name => <button className="sr-button" aria-pressed={name === group} key={name} onClick={() => { setGroup(name); setNoted(false) }}>{name}</button>)}</div>
-    <h2>{group}</h2><DemoForm key={group} fields={settingsFields[group] ?? ['Description']} onReview={() => setNoted(true)} />
+    <h2>{group}</h2>
+    {group === 'Custom complaint fields' ? <ComplaintFieldsEditor />
+      : institution && group === 'Role permissions' ? <RolePermissions />
+        : <DemoForm key={group} fields={settingsFields[group] ?? ['Description']} onReview={() => setNoted(true)} />}
     {noted && <p className="sr-notice" role="status">Changes reviewed in this demo. Settings were not saved to a server.</p>}
   </section>
 }
@@ -200,7 +204,7 @@ export function Dashboard({ role, screen }: { role: Role; screen: Screen }) {
     </div>
     {csv ? <Wizard kind="csv" /> : key === 'reports' ? <Reports role={role} />
       : key === 'profile' ? <Settings groups={['Account profile','Notifications']} />
-        : key === 'settings' ? <Settings groups={['Institution profile','Branding','Complaint settings','Notifications','Service levels','Data retention','Role permissions']} />
+        : key === 'settings' ? <Settings institution groups={['Institution profile','Branding','Complaint settings','Custom complaint fields','Notifications','Service levels','Data retention','Role permissions']} />
           : key === 'help' ? <section className="sr-panel sr-section"><h2>Support resources</h2><details><summary>When should I submit a complaint?</summary><p>Use your institution’s portal for academic, facilities, billing, or student services concerns.</p></details><details><summary>Who can see a confidential complaint?</summary><p>Only authorized reviewers can access protected identity information.</p></details><a className="sr-button sr-secondary" href="#/support">Public help and support</a></section>
             : key === 'security' && role !== 'platform' ? <Settings groups={['Password and MFA','Account profile']} />
               : <><Records rows={recordsFor(role,key)} onOpen={setRow} title={screen.title} />
