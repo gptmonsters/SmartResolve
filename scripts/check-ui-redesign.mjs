@@ -89,6 +89,27 @@ try {
   await page.getByRole('button', { name: 'Open navigation' }).click()
   await page.getByRole('navigation', { name: 'Student navigation' }).getByRole('link', { name: 'Feedback history' }).click()
   await page.getByRole('heading', { name: 'Feedback history', level: 1 }).waitFor()
+  const mobileRoutes = Object.entries(modules)
+    .filter(([role]) => role === 'student' || role === 'officer')
+    .flatMap(([role, screens]) => screens.split(' ').map(screen => role + '/' + screen))
+  for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    for (const route of mobileRoutes) {
+      await page.goto(url + route)
+      await page.locator('.sr[data-route="' + route + '"]').waitFor()
+      const bottomNav = page.getByRole('navigation', { name: 'Mobile shortcuts' })
+      for (const scrollTop of [0, 100000]) {
+        await page.evaluate(top => window.scrollTo(0, top), scrollTop)
+        const bounds = await bottomNav.boundingBox()
+        assert.ok(bounds && Math.abs(bounds.y + bounds.height - viewport.height) < 1, route + ' bottom navigation has a gap')
+      }
+      assert.ok(await page.evaluate(() => {
+        const nav = document.querySelector('.sr-bottom-nav')
+        const content = document.querySelector('.sr-dashboard')
+        return content.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top + 1
+      }), route + ' content ends under the bottom navigation')
+    }
+  }
   globalThis.console.log(routes.length + ' routes checked across five viewport sizes')
 } finally {
   await browser.close()
