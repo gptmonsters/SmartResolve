@@ -7,7 +7,7 @@ import { Brand, Empty, Icon } from './components'
 
 const pages = roles.platform.screens
 
-export function ReviewerWorkspace({ data, children }: { data: { applications: RecordItem[]; institutions: RecordItem[] }; children: ReactNode }) {
+export function ReviewerWorkspace({ data, children, themeControl, session }: { data: { applications: RecordItem[]; institutions: RecordItem[] }; children: ReactNode; themeControl: ReactNode; session: { signOut: () => void; busy: boolean } }) {
   const [page, setPage] = useState('overview')
   const [collapsed, setCollapsed] = useState(false)
   const [open, setOpen] = useState(false)
@@ -20,12 +20,19 @@ export function ReviewerWorkspace({ data, children }: { data: { applications: Re
         <button className="sr-reviewer-nav-item" type="button" key={item.key} aria-label={item.title} title={collapsed ? item.title : undefined} aria-current={page === item.key ? 'page' : undefined} onClick={() => { setPage(item.key); setOpen(false) }}>
           <Icon name={item.icon} size={18} /><span>{item.title}</span>
         </button>)}</nav>
+      <div className="sr-sidebar-foot">
+        <a href="#/support" aria-label="Help and support"><Icon name="help" size={18} /><span>Help and support</span></a>
+        <button type="button" className="sr-reviewer-nav-item" aria-label="Sign out" title={collapsed ? 'Sign out' : undefined} disabled={session.busy} onClick={session.signOut}>
+          <Icon name="arrow" size={18} /><span>Sign out</span>
+        </button>
+      </div>
     </aside>
     <div className="sr-workarea">
       <header className="sr-header">
         <button type="button" className="sr-icon sr-desktop-only" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed(!collapsed)}><Icon name="menu" /></button>
         <button type="button" className="sr-icon sr-mobile-only" aria-label="Open reviewer navigation" aria-expanded={open} onClick={() => setOpen(true)}><Icon name="menu" /></button>
         <div className="sr-breadcrumb"><span>Platform Reviewer</span><Icon name="chevron" size={13} /><strong>{pages.find(item => item.key === page)?.title}</strong></div>
+        <div className="sr-header-actions">{themeControl}</div>
       </header>
       <div className="sr-dashboard">
         {page === 'overview' && <Overview role="platform" live={data} onNavigate={setPage} onOpen={() => setPage('applications')} />}

@@ -190,6 +190,16 @@ try {
       await page.getByRole('button', { name: 'Open reviewer navigation' }).click()
       await page.getByRole('navigation', { name: 'Reviewer navigation' }).getByRole('button', { name: 'Institution applications' }).click()
       await page.getByRole('heading', { name: /Reviewer Fixture School/ }).waitFor()
+      await page.getByLabel('Theme').selectOption('dark')
+      await page.getByRole('button', { name: 'Open reviewer navigation' }).click()
+      const reviewerNav = page.getByRole('navigation', { name: 'Reviewer navigation' })
+      for (const label of ['Overview', 'Institution applications', 'Institution directory', 'Appeals', 'Platform security', 'Platform operations', 'Platform analytics']) {
+        await reviewerNav.getByRole('button', { name: label, exact: true }).waitFor()
+      }
+      await page.getByRole('link', { name: 'Help and support' }).waitFor()
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click()
+      await page.getByRole('heading', { name: 'Platform reviewer sign-in' }).waitFor()
+      assert.equal(await page.getByRole('navigation', { name: 'Reviewer navigation' }).count(), 0)
 
     } finally { await page.close() }
   }

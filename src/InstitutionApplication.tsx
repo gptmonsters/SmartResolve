@@ -41,7 +41,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }) => ReactNode }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }, session: { signOut: () => void; busy: boolean }) => ReactNode }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -240,6 +240,20 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
 
   if (!endpoint || !key) return <p className="public-state">Applications are unavailable in this environment.</p>
 
+  function signOut() {
+    setToken('')
+    setApplications([])
+    setInstitutions([])
+    setManagement(false)
+    setActivated(false)
+    setSignedInEmail('')
+    setMemberRole('')
+    setEnrollmentRole('student')
+    setAssured(false)
+    setChallenge(null)
+    setStatus('')
+  }
+
   const content = <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
@@ -260,19 +274,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         setCreatingAccount(value => !value)
       }}>{creatingAccount ? 'I already have an applicant account' : (enrollment ? 'Create your institution account' : 'Create an applicant account')}</button>}
     </> : <>
-      <button type="button" className="link" disabled={busy} onClick={() => {
-        setToken('')
-        setApplications([])
-        setInstitutions([])
-        setManagement(false)
-        setActivated(false)
-        setSignedInEmail('')
-        setMemberRole('')
-        setEnrollmentRole('student')
-        setAssured(false)
-        setChallenge(null)
-        setStatus('')
-      }}>Clear local session</button>
+      {!(reviewer && assured && renderReviewerWorkspace) && <button type="button" className="link" disabled={busy} onClick={signOut}>Sign out</button>}
       {challenge && <form onSubmit={verifyMfa}>
         <h2>Verify your authenticator</h2>
         {challenge.secret && <p>Add this setup key to your authenticator app: <code>{challenge.secret}</code></p>}
@@ -424,7 +426,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         category: applications.find(application => application.institution_id === item.id)?.institution_type || 'Unspecified',
         date: item.created_at?.slice(0, 10) ?? '', detail: item.code,
       })),
-    })
+    }, { signOut, busy })
   }
   return content
 }
