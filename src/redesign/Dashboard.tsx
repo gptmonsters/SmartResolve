@@ -1,3 +1,5 @@
+import { downloadDemoReport } from './reportExport'
+import type { ReportFormat } from './reportExport'
 import { SlaHistory } from './SlaHistory'
 import { ComplaintFieldsEditor, RolePermissions } from './InstitutionEditors'
 import { useState } from 'react'
@@ -159,7 +161,7 @@ const createActions: Record<string, DetailAction> = {
 function Reports({ role }: { role: Role }) {
   const [range, setRange] = useState('30')
   const [department, setDepartment] = useState('')
-  const [exportType, setExportType] = useState('')
+  const [exportType, setExportType] = useState<ReportFormat | null>(null)
   const current = recordsFor(role, links[role].table)
   const cutoff = range === '7' ? '2026-11-13' : '2026-10-21'
   const rows = current.filter(row => row.date >= cutoff && (!department || row.category === department))
@@ -167,11 +169,15 @@ function Reports({ role }: { role: Role }) {
     <section className="sr-panel sr-section"><div className="sr-form-grid">
       <label className="sr-field">Date range<select value={range} onChange={e => setRange(e.target.value)}><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select></label>
       <label className="sr-field">{role === 'platform' ? 'Institution type' : 'Category'}<select value={department} onChange={e => setDepartment(e.target.value)}><option value="">All</option>{[...new Set(current.map(row => row.category))].map(value => <option key={value}>{value}</option>)}</select></label></div>
-      <div className="sr-inline"><button className="sr-button sr-secondary" onClick={() => setExportType('CSV')}><Icon name="download" size={16} />Review CSV export</button><button className="sr-button sr-secondary" onClick={() => setExportType('PDF')}><Icon name="download" size={16} />Review PDF export</button></div>
+      <div className="sr-inline"><button className="sr-button sr-secondary" disabled={!rows.length} onClick={() => setExportType('CSV')}><Icon name="download" size={16} />Review CSV export</button><button className="sr-button sr-secondary" disabled={!rows.length} onClick={() => setExportType('PDF')}><Icon name="download" size={16} />Review PDF export</button></div>
     </section>
     <div className="sr-chart-grid"><section className="sr-panel sr-section"><h2>{role === 'platform' ? 'Onboarding outcomes' : 'Resolution outcomes'}</h2><Chart rows={rows} platform={role === 'platform'} /></section><section className="sr-panel sr-section"><h2>Category distribution</h2><CategoryBreakdown rows={rows} /></section></div>
     {role !== 'platform' && <section className="sr-panel sr-section"><h2>Performance indicators</h2><p>Officer performance, SLA compliance, reopen trends and student satisfaction will use authorized institutional data.</p></section>}
-    {exportType && <Dialog title={'Review ' + exportType + ' export'} onClose={() => setExportType('')}><p>{rows.length} demonstration records match the filters. Export of institutional records requires authorization and a connected reporting service.</p></Dialog>}
+    {exportType && <Dialog title={'Review ' + exportType + ' export'} onClose={() => setExportType(null)}><p>{rows.length} demonstration records match the filters.</p>
+      <p>Last {range} days · {department || 'All categories'} · Demo data only</p>
+      <button className="sr-button sr-primary" type="button" onClick={() => downloadDemoReport(exportType, rows, 'Last ' + range + ' days | ' + (department || 'All categories'))}>
+        <Icon name="download" size={16} />Download {exportType}
+      </button></Dialog>}
   </>
 }
 

@@ -1,6 +1,6 @@
 /* global document, window */
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { env } from 'node:process'
 import { pathToFileURL } from 'node:url'
@@ -153,6 +153,25 @@ try {
   await event.getByText('Facilities lead', { exact: false }).waitFor()
   await page.keyboard.press('Escape')
   await event.waitFor({ state: 'hidden' })
+  await page.goto(url + 'admin/reports')
+  await page.getByLabel('Date range').selectOption('7')
+  await page.getByLabel('Category', { exact: true }).selectOption('Hostel & accommodation')
+  for (const format of ['CSV', 'PDF']) {
+    await page.getByRole('button', { name: 'Review ' + format + ' export' }).click()
+    const report = page.getByRole('dialog')
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      report.getByRole('button', { name: 'Download ' + format }).click(),
+    ])
+    assert.equal(download.suggestedFilename(), 'smartresolve-demo-report.' + format.toLowerCase())
+    const content = await readFile(await download.path(), 'utf8')
+    assert.match(content, format === 'CSV' ? /^"Reference","Title"/ : /^%PDF-1.4/)
+    assert.match(content, /Hostel & accommodation/)
+    assert.match(content, /Water shortage/)
+    assert.doesNotMatch(content, /Missing continuous assessment/)
+    await page.keyboard.press('Escape')
+    await report.waitFor({ state: 'hidden' })
+  }
   globalThis.console.log(routes.length + ' routes checked across five viewport sizes')
 } finally {
   await browser.close()
