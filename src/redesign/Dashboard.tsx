@@ -39,8 +39,8 @@ const settingsFields: Record<string, string[]> = {
   'Incident monitoring': ['Incident title','Description'],
 }
 
-function Chart({ rows, platform = false }: { rows: RecordItem[]; platform?: boolean }) {
-  const groups = platform ? ['Pending','Approved','Needs evidence'] : stages
+function Chart({ rows, platform = false, live = false }: { rows: RecordItem[]; platform?: boolean; live?: boolean }) {
+  const groups = platform ? ['Pending','Approved', live ? 'Rejected' : 'Needs evidence'] : stages
   const values = groups.map(label => rows.filter(row => row.status === label).length)
   const peak = Math.max(1, ...values)
   if (!values.some(Boolean)) return <Empty title="No chart data" text="The chart appears when records are available." />
@@ -58,25 +58,27 @@ function CategoryBreakdown({ rows }: { rows: RecordItem[] }) {
   return <div className="sr-breakdown">{groups.slice(0, 5).map(group => <div key={group.category}><div><span>{group.category}</span><strong>{group.count}</strong></div><progress max={rows.length} value={group.count} aria-label={group.category} /></div>)}</div>
 }
 
-function Overview({ role, onOpen }: { role: Role; onOpen: (row: RecordItem) => void }) {
+export function Overview({ role, onOpen, live, onNavigate }: { role: Role; onOpen: (row: RecordItem) => void; live?: { applications: RecordItem[]; institutions: RecordItem[] }; onNavigate?: (page: string) => void }) {
   const link = links[role]
-  const listing = recordsFor(role, link.table)
-  const measure = role === 'platform' ? recordsFor(role, 'institutions') : listing
+  const listing = live?.applications ?? recordsFor(role, link.table)
+  const measure = role === 'platform' ? (live?.institutions ?? recordsFor(role, 'institutions')) : listing
   const dashboard = role === 'admin' ? 'Institution overview' : role === 'officer' ? 'Officer overview' : role === 'platform' ? 'Platform overview' : 'Student overview'
   return <>
     <section className="sr-hero">
       <div className="sr-hero-content"><span>WORKSPACE OVERVIEW</span><h1>{dashboard}</h1><p>{roles[role].screens[0].summary}</p>
-      <a className="sr-button sr-hero-button" href={'#/' + role + '/' + link.href}>{link.text}<Icon name="arrow" size={18} /></a></div>
+      {onNavigate
+        ? <button type="button" className="sr-button sr-hero-button" onClick={() => onNavigate(link.href)}>{link.text}<Icon name="arrow" size={18} /></button>
+        : <a className="sr-button sr-hero-button" href={'#/' + role + '/' + link.href}>{link.text}<Icon name="arrow" size={18} /></a>}</div>
       <div className="sr-hero-art" aria-hidden="true"><div /><div /><div /></div>
     </section>
     <section className="sr-metrics" aria-label="Summary metrics">
       {metrics[role].map(metric => <article className="sr-panel sr-metric" key={metric.label}>
         <span className="sr-metric-icon" data-tone={metric.tone}><Icon name={metric.icon} size={18} /></span>
-        <p>{metric.label}</p><strong>{metric.status ? measure.filter(row => row.status === metric.status || row.priority === metric.status).length : measure.length}</strong>
+        <p>{metric.label}</p><strong>{metric.status ? (live && metric.status === 'Pending' ? listing : measure).filter(row => row.status === metric.status || row.priority === metric.status).length : measure.length}</strong>
       </article>)}
     </section>
     <div className="sr-chart-grid">
-      <section className="sr-panel"><div className="sr-panel-head"><div><h2>{role === 'platform' ? 'Application pipeline' : 'Complaint status'}</h2><p>Distribution across the current sample records</p></div><Icon name="chart" /></div><Chart rows={listing} platform={role === 'platform'} /></section>
+      <section className="sr-panel"><div className="sr-panel-head"><div><h2>{role === 'platform' ? 'Application pipeline' : 'Complaint status'}</h2><p>{live ? 'Distribution across the applications loaded' : 'Distribution across the current sample records'}</p></div><Icon name="chart" /></div><Chart rows={listing} platform={role === 'platform'} live={Boolean(live)} /></section>
       <section className="sr-panel"><div className="sr-panel-head"><div><h2>{role === 'platform' ? 'Institution types' : 'By category'}</h2><p>Most frequent categories</p></div></div><CategoryBreakdown rows={measure} /></section>
     </div>
     <div className="sr-activity-grid">
@@ -89,7 +91,9 @@ function Overview({ role, onOpen }: { role: Role; onOpen: (row: RecordItem) => v
       {['New complaints','Assigned','Overdue','Reopening requests','Average resolution','Student satisfaction'].map((label,index) => <article className="sr-panel sr-metric" key={label}><p>{label}</p><strong>{[listing.filter(item => item.status === 'Pending').length,listing.filter(item => item.status === 'Assigned').length,1,0,'3.2 days','4.2 / 5'][index]}</strong></article>)}
     </div>}
     {role === 'officer' && <section className="sr-panel sr-section"><h2>SLA warnings</h2><p>{listing.filter(item => item.priority === 'Urgent').length} sample urgent cases need attention.</p><a href="#/officer/assigned">View assigned complaints</a></section>}
-    {role === 'platform' && <section className="sr-panel sr-section"><h2>Operational health</h2><p><Badge status="Operational" /> Demonstration service status</p><a href="#/platform/security">Review platform security</a></section>}
+    {role === 'platform' && <section className="sr-panel sr-section"><h2>Operational health</h2>{live
+      ? <><p>Service health data is unavailable.</p><button type="button" className="sr-button sr-secondary" onClick={() => onNavigate?.('security')}>Review platform security</button></>
+      : <><p><Badge status="Operational" /> Demonstration service status</p><a href="#/platform/security">Review platform security</a></>}</section>}
   </>
 }
 

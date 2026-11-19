@@ -341,7 +341,11 @@
 .sr:has(.sr-reviewer-shell) > :is(.sr-public-header, .sr-public-footer) { display: none; }
 .sr-reviewer-nav-item { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 40px; padding: 9px 10px; color: var(--subtle); border-radius: 8px; }
 .sr-reviewer-nav-item[aria-current], .sr-reviewer-nav-item:hover { background: var(--tint); color: var(--brand-text); }
-.sr-reviewer-shell[data-view='overview'] [data-review-section],
-.sr-reviewer-shell[data-view='applications'] [data-review-section='institutions'],
-.sr-reviewer-shell[data-view='institutions'] [data-review-section='applications'] { display: none; }
+.sr-reviewer-shell:not([data-view='applications']) [data-review-section='applications'],
+.sr-reviewer-shell:not([data-view='institutions']) [data-review-section='institutions'] { display: none; }
 .sr-reviewer-shell .application-entry { background: var(--background); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-block: 10px; }
+
+@media (min-width: 901px) {
+  .sr-reviewer-shell[data-collapsed='true'] .sr-reviewer-nav-item span { display: none; }
+  .sr-reviewer-shell[data-collapsed='true'] .sr-reviewer-nav-item { justify-content: center; }
+}

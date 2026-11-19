@@ -1,6 +1,7 @@
 import { Wizard } from './redesign/forms'
 import { useCallback, useState } from 'react'
 import { InstitutionManager } from './InstitutionManager'
+import type { RecordItem } from './redesign/model'
 import type { FormEvent, ReactNode } from 'react'
 
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
@@ -16,9 +17,9 @@ function currentNotice(notices: SuspensionNotice[] = []) {
 
 type Application = {
   id: string; name: string; status: 'pending' | 'approved' | 'rejected'
-  institution_type?: string; location?: string
+  institution_type?: string; location?: string; created_at?: string
   institution_id?: string | null
-  institutions?: { code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[] } | null
+  institutions?: { code: string; active: boolean; created_at?: string; institution_suspension_notices?: SuspensionNotice[] } | null
   institution_admin_activations?: { consumed_at: string | null } | null
 }
 type Institution = { id: string; name: string; code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[]; institution_appeals?: { id: string; reason: string }[] }
@@ -40,7 +41,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderReviewerWorkspace?: (content: ReactNode, counts: { pending: number; approved: number; institutions: number }) => ReactNode }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }) => ReactNode }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -413,9 +414,16 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
   </div>
   if (reviewer && assured && renderReviewerWorkspace) {
     return renderReviewerWorkspace(content, {
-      pending: applications.filter(item => item.status === 'pending').length,
-      approved: applications.filter(item => item.status === 'approved').length,
-      institutions: institutions.length,
+      applications: applications.map(item => ({
+        id: item.id, title: item.name, category: item.institution_type || 'Unspecified',
+        date: item.created_at?.slice(0, 10) ?? '', detail: item.location ?? '',
+        status: item.status[0].toUpperCase() + item.status.slice(1),
+      })),
+      institutions: institutions.map(item => ({
+        id: item.id, title: item.name, status: item.active ? 'Active' : 'Suspended',
+        category: applications.find(application => application.institution_id === item.id)?.institution_type || 'Unspecified',
+        date: item.created_at?.slice(0, 10) ?? '', detail: item.code,
+      })),
     })
   }
   return content
