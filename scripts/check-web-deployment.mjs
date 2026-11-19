@@ -89,7 +89,7 @@ try {
       })
       await page.goto(base + '/?ui-review=1')
       await page.getByRole('navigation', { name: 'Public navigation' }).getByRole('link', { name: 'Sign in', exact: true }).click()
-      await page.getByRole('heading', { name: 'Sign in to your institution', exact: true }).waitFor()
+      await page.getByRole('heading', { name: 'Sign in to SmartResolve', exact: true }).waitFor()
       assert.equal(await page.getByRole('button', { name: 'Review sign-in' }).count(), 0)
       await page.getByLabel('School code').fill('FIXTURE')
       await page.getByLabel('Matric number').fill('STUDENT-01')

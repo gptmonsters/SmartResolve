@@ -329,3 +329,8 @@
 .sr-connected-account .public-state { background: var(--tint); color: var(--text); }
 .sr-connected-account .link { color: var(--brand-text); }
 .sr-connected-account .application-flow a.public-button { color: #fff; }
+
+.sr-connected-account .application-flow > form { gap: 12px; }
+.sr-connected-account .application-flow label { font-weight: 650; }
+.sr-connected-account .application-flow .public-button { justify-self: start; background: var(--brand); border-radius: 9px; }
+.sr-connected-account .application-flow .public-button:hover { background: var(--brand-hover); }
