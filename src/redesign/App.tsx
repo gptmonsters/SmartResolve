@@ -66,7 +66,7 @@ function ConnectedAccount({ activation }: { activation: boolean }) {
         <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'student'} onChange={() => setAccount('student')} />Student</label>
         <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'staff'} onChange={() => setAccount('staff')} />Staff or admin</label>
       </div></fieldset>
-      <InstitutionApplication key={account} memberKind={account} />
+      <InstitutionApplication key={account} memberKind={account} redesignedAccounts />
     </>}
     <div className="sr-inline">{activation
       ? <RouteLink to="account-sign-in">Back to sign in</RouteLink>
