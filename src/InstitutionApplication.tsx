@@ -22,7 +22,7 @@ type Application = {
   institutions?: { code: string; active: boolean; created_at?: string; institution_suspension_notices?: SuspensionNotice[] } | null
   institution_admin_activations?: { consumed_at: string | null } | null
 }
-type Institution = { id: string; name: string; code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[]; institution_appeals?: { id: string; reason: string }[] }
+type Institution = { created_at?: string; id: string; name: string; code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[]; institution_appeals?: { id: string; reason: string }[] }
 type MfaChallenge = { factorId: string; challengeId: string; secret?: string; pending: boolean }
 type Factor = { id: string; status: string; factor_type: string; friendly_name?: string }
 const types = [['primary','Primary school'],['secondary','Secondary school'],['college','College'],['polytechnic','Polytechnic'],['university','University']]
