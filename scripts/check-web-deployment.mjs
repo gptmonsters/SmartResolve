@@ -186,9 +186,9 @@ try {
       assert.equal(await page.getByRole('heading', { name: 'Institution applications', exact: true }).count(), 0)
       await page.getByLabel('Authenticator code').fill('123456')
       await page.getByRole('button', { name: 'Verify code' }).click()
-      await page.getByRole('navigation', { name: 'Reviewer navigation' }).waitFor({ state: 'attached' })
       await page.getByRole('heading', { name: 'Platform overview' }).waitFor()
-      await page.getByRole('button', { name: 'Review applications' }).click()
+      await page.getByRole('button', { name: 'Open reviewer navigation' }).click()
+      await page.getByRole('navigation', { name: 'Reviewer navigation' }).getByRole('button', { name: 'Institution applications' }).click()
       await page.getByRole('heading', { name: /Reviewer Fixture School/ }).waitFor()
 
     } finally { await page.close() }
