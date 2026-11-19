@@ -139,7 +139,7 @@ export function DesignApp() {
         <p className="sr-nav-label">WORKSPACE</p>
         <nav aria-label={config.label + ' navigation'}>{config.screens.map(item => <a href={'#/' + role + '/' + item.key} key={item.key} aria-current={screen?.key === item.key ? 'page' : undefined} aria-label={item.title} title={collapsed ? item.title : undefined} onClick={() => setDrawer(false)}>
           <Icon name={item.icon} size={18} /><span>{item.title}</span></a>)}</nav>
-        <div className="sr-sidebar-foot"><a href="#/support"><Icon name="help" size={18} /><span>Help and support</span></a><span className="sr-demo-chip">Demo data</span></div>
+        <div className="sr-sidebar-foot"><a href="#/support" aria-label="Help and support"><Icon name="help" size={18} /><span>Help and support</span></a><span className="sr-demo-chip">Demo data</span></div>
       </aside>
       <div className="sr-workarea">
         <header className="sr-header">

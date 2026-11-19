@@ -23,7 +23,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://tpwcopgahxfmrjohdifi.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR
-      - run: npm install --prefix "$RUNNER_TEMP/smartresolve-browser" --no-audit --no-fund playwright@1.57.0
+      - run: npm install --prefix "$RUNNER_TEMP/smartresolve-browser" --no-audit --no-fund playwright@1.57.0 axe-core@4.10.3
       - run: '"$RUNNER_TEMP/smartresolve-browser/node_modules/.bin/playwright" install chromium'
       - run: |
           npm run preview -- --host 127.0.0.1 > /tmp/smartresolve-preview.log 2>&1 &

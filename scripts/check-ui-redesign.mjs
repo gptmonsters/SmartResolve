@@ -199,6 +199,31 @@ try {
   await page.getByRole('button', { name: 'Back to records' }).click()
   await page.getByRole('button', { name: 'Open Maplewood Secondary School' }).click()
   await page.getByRole('heading', { name: 'No evidence attached' }).waitFor()
+  const auditRoutes = ['sign-in', 'register', 'student/overview', 'student/submit', 'officer/assigned', 'admin/settings', 'admin/sla', 'admin/reports', 'platform/applications']
+  const axePath = join(env.RUNNER_TEMP, 'smartresolve-browser/node_modules/axe-core/axe.min.js')
+  const auditPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await auditPage.goto(url)
+  await auditPage.keyboard.press('Tab')
+  assert.equal(await auditPage.locator(':focus').innerText(), 'Skip to content')
+  await auditPage.keyboard.press('Enter')
+  assert.equal(await auditPage.locator(':focus').getAttribute('id'), 'sr-content')
+  const violations = []
+  for (const themeName of ['light', 'dark']) {
+    await auditPage.getByLabel('Theme').selectOption(themeName)
+    for (const route of auditRoutes) {
+      await auditPage.goto(url + route)
+      await auditPage.locator('.sr[data-route="' + route + '"][data-theme="' + themeName + '"]').waitFor()
+      if (!(await auditPage.evaluate(() => Boolean(window.axe)))) await auditPage.addScriptTag({ path: axePath })
+      const issues = await auditPage.evaluate(async () => {
+        const result = await window.axe.run('.sr', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })
+        return result.violations.map(issue => ({ id: issue.id, nodes: issue.nodes.map(node => node.target) }))
+      })
+      if (issues.length) violations.push({ route, themeName, issues })
+    }
+  }
+  assert.deepEqual(violations, [], 'Accessibility violations in the Phase A preview')
+  globalThis.console.log('Axe accessibility checks passed for nine routes in light and dark themes')
+  await auditPage.close()
   globalThis.console.log(routes.length + ' routes checked across five viewport sizes')
 } finally {
   await browser.close()
