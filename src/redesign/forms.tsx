@@ -127,7 +127,7 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
           <label className="sr-choice" key={category}><input type="radio" name="category" checked={values.category === category} onChange={() => set('category', category)} />{category}</label>)}</div></fieldset>
       </>}
       {current === 'Details' && <>
-        <Field label="Complaint title"><input required maxLength={150} value={values.title ?? ''} onChange={e => set('title', e.target.value)} /></Field>
+        <Field label="Complaint title"><input required minLength={5} maxLength={150} value={values.title ?? ''} onChange={e => set('title', e.target.value)} /></Field>
         <Field label="Detailed description"><textarea required minLength={20} maxLength={5000} rows={5} value={values.description ?? ''} onChange={e => set('description', e.target.value)} /></Field>
         <div className="sr-form-grid">
           <Field label="Related unit"><select value={values.unit ?? ''} onChange={e => set('unit', e.target.value)}><option value="">Select a unit</option><option>Computer Science</option><option>Student Affairs</option><option>Facilities</option></select></Field>
@@ -169,11 +169,33 @@ export function Wizard({ kind }: { kind: 'complaint' | 'institution' | 'csv' }) 
   </section>
 }
 
+const fieldOptions: Record<string, string[]> = {
+  Role: ['Complaints Officer', 'Institution Admin'],
+  'Unit type': ['Faculty', 'Department', 'Programme', 'Level', 'School', 'Section', 'Class', 'Other'],
+  'Sensitive routing': ['Standard routing', 'Restricted routing'],
+  Status: ['In progress', 'Awaiting information'],
+  'Rating (1–5)': ['1', '2', '3', '4', '5'],
+}
+
 export function DemoForm({ fields, button = 'Review changes', onReview }: { fields: string[]; button?: string; onReview: () => void }) {
-  return <form className="sr-form" onSubmit={event => { event.preventDefault(); onReview() }}>
-    {fields.map(label => <Field label={label} key={label}>{/reason|description|message|note|feedback/i.test(label)
-      ? <textarea rows={4} required />
-      : <input required type={/email/i.test(label) ? 'email' : /password/i.test(label) ? 'password' : /date/i.test(label) ? 'date' : 'text'} />}</Field>)}
+  const [error, setError] = useState('')
+  function review(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    if (values.has('Confirm password') && values.get('New password') !== values.get('Confirm password')) {
+      setError('The passwords must match.')
+      return
+    }
+    setError('')
+    onReview()
+  }
+  return <form className="sr-form" onSubmit={review}>
+    {fields.map(label => <Field label={label} key={label}>{fieldOptions[label]
+      ? <select name={label} required defaultValue=""><option value="">Select an option</option>{fieldOptions[label].map(value => <option key={value}>{value}</option>)}</select>
+      : /reason|description|message|note|feedback/i.test(label)
+        ? <textarea name={label} rows={4} required />
+        : <input name={label} required minLength={/new password|confirm password/i.test(label) ? 8 : undefined} type={/email/i.test(label) ? 'email' : /password/i.test(label) ? 'password' : /date/i.test(label) ? 'date' : 'text'} />}</Field>)}
+    {error && <p role="alert" className="sr-error">{error}</p>}
     <button className="sr-button sr-primary">{button}</button>
   </form>
 }
