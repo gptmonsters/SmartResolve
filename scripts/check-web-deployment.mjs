@@ -85,7 +85,7 @@ try {
         const sampleComplaint = { id: 'fixture-complaint', tracking_id: 'SR-FIXTURE-2026-000001', title: 'Fixture broken equipment', status: 'pending', confidential: true, complaint_categories: { name: 'Facilities' } }
         const data = payload.includes('student-complaint-categories') ? { categories: [{ id: 'fixture-category', name: 'Facilities' }] }
           : payload.includes('submit-complaint') ? { trackingId: sampleComplaint.tracking_id }
-          : payload.includes('institution-complaints') ? { complaints: [sampleComplaint] }
+          : (payload.includes('institution-complaints') || payload.includes('student-complaints')) ? { complaints: [sampleComplaint] }
           : payload.includes('name="action"\r\n\r\napplications') ? { applications: [{ id: 'fixture-review', name: 'Reviewer Fixture School', status: 'pending' }] }
           : payload.includes('name="action"\r\n\r\ndirectory') ? { institutions: [] }
           : payload.includes('name="action"\r\n\r\nstatus') ? { applications: [] }
@@ -150,6 +150,12 @@ try {
       await complaint.locator('dd').getByText('Facilities', { exact: true }).waitFor()
       await complaint.getByRole('button', { name: 'Submit complaint', exact: true }).click()
       await complaint.getByText('SR-FIXTURE-2026-000001', { exact: true }).waitFor()
+      await page.getByRole('button', { name: 'My Complaints', exact: true }).click()
+      const myComplaints = page.getByRole('region', { name: 'My Complaints' })
+      await myComplaints.getByRole('button', { name: 'Load complaints' }).click()
+      await myComplaints.getByRole('heading', { name: 'Fixture broken equipment' }).waitFor()
+      await myComplaints.getByText('SR-FIXTURE-2026-000001', { exact: false }).waitFor()
+      await myComplaints.getByText('pending', { exact: true }).waitFor()
       await page.getByRole('link', { name: 'Activate an account' }).click()
       await page.getByLabel('Official contact email').fill('student@example.test')
       await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
