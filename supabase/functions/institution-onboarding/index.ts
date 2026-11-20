@@ -320,6 +320,25 @@ Deno.serve(async request => {
         return result({ id: await rpc('create_institution_category', {
           p_user_id: user.id, p_name: field(form, 'name'),
         }) }, 201)
+      case 'remove-category': {
+        requireMfa(token)
+        const actor = await rpc('institution_account_manager', { p_user_id: user.id })
+        const filters = new URLSearchParams({
+          id: 'eq.' + id(form, 'categoryId'),
+          institution_id: 'eq.' + actor.institution_id,
+          active: 'eq.true',
+          select: 'id',
+        })
+        const response = await service('/rest/v1/complaint_categories?' + filters, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+          body: JSON.stringify({ active: false }),
+        })
+        if (!response.ok) throw new RequestError(502, 'Unable to remove the category.')
+        const changed = await response.json()
+        if (changed.length !== 1) throw new RequestError(404, 'Active category unavailable.')
+        return result({ removed: true })
+      }
       case 'account-permission': {
         requireMfa(token)
         const permission = form.get('permission')
