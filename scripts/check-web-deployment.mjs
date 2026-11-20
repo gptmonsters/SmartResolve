@@ -8,6 +8,17 @@ const { chromium } = await import(pathToFileURL(join(env.RUNNER_TEMP, 'smartreso
 const browser = await chromium.launch()
 const base = env.CHECK_URL
 const production = base === 'https://smart-resolve-omega.vercel.app'
+async function checkStackedField(field) {
+  const layout = await field.evaluate(control => {
+    const label = control.closest('label')
+    const style = globalThis.getComputedStyle(label)
+    const fieldRect = control.getBoundingClientRect()
+    const labelRect = label.getBoundingClientRect()
+    return { stacked: style.display === 'grid', fits: fieldRect.right <= labelRect.right + 1,
+      fullWidth: Math.abs(fieldRect.width - labelRect.width) < 2, height: fieldRect.height }
+  })
+  assert.ok(layout.stacked && layout.fits && layout.fullWidth && layout.height >= 44, JSON.stringify(layout))
+}
 try {
   for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport })
@@ -128,6 +139,7 @@ try {
       const complaint = page.getByRole('region', { name: 'Submit complaint' })
       await complaint.getByRole('radio', { name: 'Facilities' }).check()
       await complaint.getByRole('button', { name: 'Continue' }).click()
+      await checkStackedField(complaint.getByLabel('Complaint title'))
       await complaint.getByLabel('Complaint title').fill('Fixture broken equipment')
       await complaint.getByLabel('Detailed description').fill('The fixture equipment needs inspection.')
       await complaint.getByRole('radio', { name: 'Confidential' }).check()
@@ -230,6 +242,7 @@ try {
       await page.getByRole('button', { name: 'Manage institution accounts', exact: true }).click()
       await page.getByRole('button', { name: 'Open student directory' }).click()
       await page.getByRole('button', { name: 'Add student', exact: true }).click()
+      await checkStackedField(page.getByLabel('Full name', { exact: true }))
       await page.getByLabel('Full name', { exact: true }).fill('Fixture Student')
       await page.getByLabel('Email', { exact: true }).fill('enrolled@example.test')
       await page.getByLabel('Matric number').fill('TEST-02')
@@ -242,6 +255,7 @@ try {
       await page.getByRole('button', { name: 'Send staff invitation' }).click()
       await page.getByText('Invitation sent.', { exact: true }).waitFor()
       await page.getByRole('button', { name: 'Add staff', exact: true }).click()
+      await checkStackedField(page.getByLabel('Email', { exact: true }))
       await page.getByLabel('Role', { exact: false }).selectOption('officer')
       assert.equal(await page.getByLabel('Matric number').count(), 0)
       const navigateInstitution = async title => {
@@ -253,10 +267,12 @@ try {
       await page.getByRole('heading', { name: 'Fixture broken equipment' }).waitFor()
       await page.getByText('Confidential', { exact: true }).waitFor()
       await navigateInstitution('Institution structure')
+      await checkStackedField(page.getByLabel('Unit name'))
       await page.getByLabel('Unit name').fill('Fixture Department')
       await page.getByRole('button', { name: 'Add unit' }).click()
       await page.getByText('Saved.', { exact: true }).waitFor()
       await navigateInstitution('Complaint categories')
+      await checkStackedField(page.getByLabel('Category name'))
       await page.getByLabel('Category name').fill('Fixture Category')
       await page.getByRole('button', { name: 'Add category' }).click()
       await page.getByText('Saved.', { exact: true }).waitFor()
@@ -296,6 +312,7 @@ try {
       await page.getByRole('button', { name: 'Save password' }).click()
       await page.getByText('Password saved.', { exact: false }).waitFor()
       await page.getByRole('link', { name: 'Continue to institution activation' }).click()
+      await checkStackedField(page.getByLabel('Official contact email'))
       await page.getByLabel('Official contact email').fill('staff@example.test')
       await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
       await page.getByRole('button', { name: 'Sign in', exact: true }).click()
