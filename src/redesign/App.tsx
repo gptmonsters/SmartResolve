@@ -90,7 +90,9 @@ function PublicPage({ page, themeControl }: { page: string; themeControl: ReactN
     return <section className="sr-panel sr-section sr-public-form sr-connected-account">
       <h1>{reviewer ? 'Platform review' : registration ? 'Register your institution' : page === 'first-admin' ? 'Activate the First Admin account' : 'Institution application status'}</h1>
       {!reviewer && <p>Sign in with the official contact email linked to your institution application.</p>}
-      <InstitutionApplication reviewer={reviewer} applicationWizard={registration} statusOnly={!registration} renderReviewerWorkspace={reviewer ? (content, data, session) => <ReviewerWorkspace data={data} themeControl={themeControl} session={session}>{content}</ReviewerWorkspace> : undefined} />
+      <InstitutionApplication reviewer={reviewer} applicationWizard={registration} statusOnly={!registration}
+        renderInstitutionWorkspace={!reviewer ? (load, change, session) => <InstitutionWorkspace load={load} change={change} session={session} themeControl={themeControl} /> : undefined}
+        renderReviewerWorkspace={reviewer ? (content, data, session) => <ReviewerWorkspace data={data} themeControl={themeControl} session={session}>{content}</ReviewerWorkspace> : undefined} />
       {!reviewer && <RouteLink to={registration ? 'status' : 'register'}>{registration ? 'Check application status' : 'Register an institution'}</RouteLink>}
     </section>
   }

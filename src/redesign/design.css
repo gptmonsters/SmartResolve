@@ -349,3 +349,5 @@
   .sr-reviewer-shell[data-collapsed='true'] .sr-reviewer-nav-item span { display: none; }
   .sr-reviewer-shell[data-collapsed='true'] .sr-reviewer-nav-item { justify-content: center; }
 }
+
+.sr-public-form:has(.sr-reviewer-shell) > .sr-button { display: none; }
