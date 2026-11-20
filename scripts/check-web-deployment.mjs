@@ -227,6 +227,18 @@ try {
       await page.getByRole('button', { name: 'Add staff', exact: true }).click()
       await page.getByLabel('Role', { exact: false }).selectOption('officer')
       assert.equal(await page.getByLabel('Matric number').count(), 0)
+      const navigateInstitution = async title => {
+        await page.getByRole('button', { name: 'Open institution navigation' }).click()
+        await page.getByRole('navigation', { name: 'Institution Admin navigation' }).getByRole('button', { name: title, exact: true }).click()
+      }
+      await navigateInstitution('Institution structure')
+      await page.getByLabel('Unit name').fill('Fixture Department')
+      await page.getByRole('button', { name: 'Add unit' }).click()
+      await page.getByText('Saved.', { exact: true }).waitFor()
+      await navigateInstitution('Complaint categories')
+      await page.getByLabel('Category name').fill('Fixture Category')
+      await page.getByRole('button', { name: 'Add category' }).click()
+      await page.getByText('Saved.', { exact: true }).waitFor()
       const requestsBefore = reviewerMfaRequests
       await page.goto(base + '/?ui-review=1#/platform-review')
       await page.getByLabel('Official contact email').fill('applicant@example.test')

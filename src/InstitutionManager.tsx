@@ -84,15 +84,17 @@ function csvPreview(source: string): { entries: Entry[]; errors: string[] } {
   return { entries, errors }
 }
 
-export function InstitutionManager({ load, change, directory }: {
+export function InstitutionManager({ load, change, directory, fixedSection }: {
   directory?: 'students' | 'staff'
+  fixedSection?: 'units' | 'categories'
   load: () => Promise<Workspace>
   change: (action: string, form: FormData) => Promise<unknown>
 }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
-  const [section, setSection] = useState<Section | null>(null)
+  const [selectedSection, setSection] = useState<Section | null>(null)
+  const section = fixedSection ?? selectedSection
   const heading = useRef<HTMLHeadingElement>(null)
   const openSection = useRef<HTMLButtonElement | null>(null)
   const [role, setRole] = useState(directory === 'staff' ? 'officer' : 'student')
@@ -207,7 +209,7 @@ export function InstitutionManager({ load, change, directory }: {
       </div>}
       {(currentSection || (directory && !section)) && <div className="management-panel">
         {currentSection && <>
-          <button type="button" className="link management-back" disabled={busy} onClick={closeSection}>{directory ? 'Back to directory' : '← Back to management'}</button>
+          {!fixedSection && <button type="button" className="link management-back" disabled={busy} onClick={closeSection}>{directory ? 'Back to directory' : '← Back to management'}</button>}
           <h2 tabIndex={-1} ref={heading}>{directory && section === 'add' ? (directory === 'students' ? 'Add student' : 'Add staff') : currentSection.title}</h2>
         </>}
         {section === 'add' && <form onSubmit={submitProvision}>
