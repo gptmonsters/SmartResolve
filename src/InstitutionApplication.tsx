@@ -42,7 +42,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderInstitutionWorkspace, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderInstitutionWorkspace?: (load: Parameters<typeof InstitutionManager>[0]['load'], change: Parameters<typeof InstitutionManager>[0]['change'], session: { signOut: () => void; busy: boolean }) => ReactNode; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }, session: { signOut: () => void; busy: boolean }) => ReactNode }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderInstitutionWorkspace, renderStudentComplaint, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderStudentComplaint?: (request: (action: string, form?: FormData) => Promise<unknown>) => ReactNode; renderInstitutionWorkspace?: (load: Parameters<typeof InstitutionManager>[0]['load'], change: Parameters<typeof InstitutionManager>[0]['change'], session: { signOut: () => void; busy: boolean }) => ReactNode; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }, session: { signOut: () => void; busy: boolean }) => ReactNode }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -291,6 +291,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
       </form>}
       {reviewer && busy && !assured && !challenge && <p className="public-state" role="status">Checking reviewer access…</p>}
       {reviewer && !busy && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
+      {memberRole === 'student' && renderStudentComplaint?.((action, form) => applicationRequest(action, token, form))}
       {memberKind && (!memberAdmin || assured) && <p className="public-state" role="status">Signed in to your institution account.</p>}
       {memberKind && memberAdmin && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator</button>}
       {enrollment && !activated && <form onSubmit={event => {

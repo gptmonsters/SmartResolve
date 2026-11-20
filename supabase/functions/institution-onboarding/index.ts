@@ -189,6 +189,54 @@ Deno.serve(async request => {
     if (!uuid.test(user.id) || !user.email_confirmed_at) throw new RequestError(403, 'Verify your email first.')
     const form = await boundedForm(request)
     switch (form.get('action')) {
+      case 'student-complaint-categories':
+      case 'submit-complaint':
+      case 'institution-complaints': {
+        const action = form.get('action')
+        const review = action === 'institution-complaints'
+        if (review) requireMfa(token)
+        const accounts = await rows('institution_accounts', {
+          select: 'id,institution_id,institutions!inner(active)',
+          auth_user_id: 'eq.' + user.id,
+          active: 'eq.true',
+          role: review ? 'in.(admin,first_admin)' : 'eq.student',
+          'institutions.active': 'eq.true',
+          limit: '2',
+        })
+        if (accounts.length !== 1) throw new RequestError(403, 'Complaint access is unavailable.')
+        const actor = accounts[0]
+        const scope = { institution_id: 'eq.' + actor.institution_id }
+        if (review) {
+          const permissions = await rows('institution_account_permissions', {
+            ...scope, select: 'permission_code', account_id: 'eq.' + actor.id,
+            permission_code: 'eq.review_complaints', limit: '1',
+          })
+          if (permissions.length !== 1) throw new RequestError(403, 'Complaint review access is required.')
+          return result({ complaints: await rows('complaints', {
+            ...scope, select: 'id,tracking_id,title,status,confidential,created_at,complaint_categories(name)',
+            order: 'created_at.desc,id.desc', limit: '50',
+          }) })
+        }
+        if (action === 'student-complaint-categories') {
+          return result({ categories: await rows('complaint_categories', {
+            ...scope, select: 'id,name', active: 'eq.true', order: 'name.asc',
+          }) })
+        }
+        const title = form.get('title')
+        const description = form.get('description')
+        const privacy = form.get('privacy')
+        if (typeof title !== 'string' || title.trim().length < 5 || title.trim().length > 150 ||
+            typeof description !== 'string' || description.trim().length < 20 || description.trim().length > 5000 ||
+            (privacy !== 'identified' && privacy !== 'confidential')) {
+          throw new RequestError(400, 'Check the complaint title, description and privacy setting.')
+        }
+        const complaint = await rpc('create_complaint_foundation', {
+          p_actor_account_id: actor.id, p_institution_id: actor.institution_id,
+          p_category_id: id(form, 'categoryId'), p_title: title, p_description: description,
+          p_confidential: privacy === 'confidential',
+        })
+        return result({ trackingId: complaint.tracking_id }, 201)
+      }
       case 'management': {
         requireMfa(token)
         const actor = await rpc('institution_account_manager', { p_user_id: user.id })

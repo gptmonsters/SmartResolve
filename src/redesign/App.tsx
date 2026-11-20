@@ -1,3 +1,4 @@
+import { StudentComplaintForm } from './ConnectedComplaints'
 import { InstitutionWorkspace } from './InstitutionWorkspace'
 import { ReviewerWorkspace } from './ReviewerWorkspace'
 import { InstitutionApplication, ReviewerRecovery, StaffInvitation } from '../InstitutionApplication'
@@ -66,7 +67,7 @@ function ConnectedAccount({ activation, themeControl }: { activation: boolean; t
         <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'student'} onChange={() => setAccount('student')} />Student</label>
         <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'staff'} onChange={() => setAccount('staff')} />Staff or admin</label>
       </div></fieldset>
-      <InstitutionApplication key={account} memberKind={account} renderInstitutionWorkspace={(load, change, session) => <InstitutionWorkspace load={load} change={change} session={session} themeControl={themeControl} />} />
+      <InstitutionApplication key={account} memberKind={account} renderStudentComplaint={request => <StudentComplaintForm request={request} />} renderInstitutionWorkspace={(load, change, session) => <InstitutionWorkspace load={load} change={change} session={session} themeControl={themeControl} />} />
     </>}
     <div className="sr-inline">{activation
       ? <RouteLink to="account-sign-in">Back to sign in</RouteLink>

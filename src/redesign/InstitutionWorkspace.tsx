@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { InstitutionManager } from '../InstitutionManager'
+import { InstitutionComplaintQueue } from './ConnectedComplaints'
 import { AdministrationShell } from './AdministrationShell'
 import { Empty, Icon } from './components'
 import { roles } from './model'
@@ -72,7 +73,7 @@ export function InstitutionWorkspace({ load, change, session, themeControl }: Pi
         <p>Pending, in-progress and resolved complaint totals will appear when complaint reporting is connected.</p>
       </section>
     </> : <div className="sr-page-heading"><div><h1>{screen?.title}</h1><p>{screen?.summary}</p></div></div>}
-    {page === 'students' || page === 'staff' || page === 'management' || page === 'structure' || page === 'categories'
+    {page === 'complaints' ? <InstitutionComplaintQueue request={change} /> : page === 'students' || page === 'staff' || page === 'management' || page === 'structure' || page === 'categories'
       ? <div className="sr-panel sr-section"><InstitutionManager key={page} load={load} change={change} directory={page === 'students' || page === 'staff' ? page : undefined} fixedSection={page === 'structure' ? 'units' : page === 'categories' ? 'categories' : undefined} /></div>
       : page !== 'overview' && <section className="sr-panel sr-section"><Empty title="No connected view yet" text="Open All management tools to use the institution tools currently available." /></section>}
   </AdministrationShell>
