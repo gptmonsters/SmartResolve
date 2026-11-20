@@ -68,17 +68,20 @@ export function Upload({ files, onChange, single = false }: { files: File[]; onC
   </>
 }
 
-export function Wizard({ kind, submitApplication, submitting = false }: { kind: 'complaint' | 'institution' | 'csv'; submitApplication?: (form: FormData) => Promise<void>; submitting?: boolean }) {
+export function Wizard({ kind, submitApplication, connectedComplaint, submitting = false }: { kind: 'complaint' | 'institution' | 'csv'; submitApplication?: (form: FormData) => Promise<void>; connectedComplaint?: { categories: { id: string; name: string }[]; submit: (form: FormData) => Promise<string> }; submitting?: boolean }) {
   const complaint = kind === 'complaint'
   const csv = kind === 'csv'
-  const [customFields] = useState(() => complaint ? readComplaintFields() : [])
-  const steps = complaint ? ['Category','Details','Attachments','Review'] : csv ? ['Select file','Validate','Review'] : submitApplication ? ['Institution','Evidence','Review'] : ['Institution','Representative','Evidence','Review']
+  const [customFields] = useState(() => complaint && !connectedComplaint ? readComplaintFields() : [])
+  const steps = complaint ? (connectedComplaint ? ['Category','Details','Review'] : ['Category','Details','Attachments','Review']) : csv ? ['Select file','Validate','Review'] : submitApplication ? ['Institution','Evidence','Review'] : ['Institution','Representative','Evidence','Review']
   const [step, setStep] = useState(0)
   const [values, setValues] = useState<Values>({ priority: 'Normal', privacy: 'Identified' })
   const [files, setFiles] = useState<File[]>([])
   const [csvRows, setCsvRows] = useState<string[][]>([])
   const [error, setError] = useState('')
   const [complete, setComplete] = useState(false)
+  const [trackingId, setTrackingId] = useState('')
+  const [sendingComplaint, setSendingComplaint] = useState(false)
+  const choices = connectedComplaint?.categories ?? categories.map(name => ({ id: name, name }))
   const [categoryQuery, setCategoryQuery] = useState('')
   const title = complaint ? 'Submit a complaint' : csv ? 'Import students' : 'Register an institution'
   const set = (name: string, value: string) => setValues(current => ({ ...current, [name]: value }))
@@ -104,13 +107,30 @@ export function Wizard({ kind, submitApplication, submitting = false }: { kind: 
     }
     setCsvRows(rows)
   }
-  function next(event: FormEvent<HTMLFormElement>) {
+  async function next(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (sendingComplaint || submitting) return
     if (complaint && step === 0 && !values.category) return setError('Choose a complaint category.')
     if (current === 'Institution' && (values.name.trim().length < 2 || values.location.trim().length < 2)) return setError('Enter an institution name and location with at least two characters each.')
     if (current === 'Evidence' && (!files.length || (submitApplication && !['application/pdf', 'image/png', 'image/jpeg'].includes(files[0].type)))) return setError('Choose your proof of authority.')
     if (csv && step === 0 && !csvRows.length) return setError('Upload and validate a CSV first.')
     setError('')
+    if (connectedComplaint && current === 'Details' && (values.title.trim().length < 5 || values.description.trim().length < 20)) {
+      setError('Add a title of at least five characters and a description of at least twenty characters.')
+      return
+    }
+    if (connectedComplaint && current === 'Review') {
+      const form = new FormData()
+      form.set('categoryId', values.category)
+      form.set('title', values.title.trim())
+      form.set('description', values.description.trim())
+      form.set('privacy', values.privacy.toLowerCase())
+      setSendingComplaint(true)
+      try { setTrackingId(await connectedComplaint.submit(form)) }
+      catch { setError('Submission could not be confirmed. Contact your institution before sending the same complaint again.') }
+      finally { setSendingComplaint(false) }
+      return
+    }
     if (submitApplication && step === steps.length - 1) {
       const form = new FormData()
       form.set('name', values.name.trim())
@@ -121,28 +141,35 @@ export function Wizard({ kind, submitApplication, submitting = false }: { kind: 
     } else if (step === steps.length - 1) setComplete(true)
     else setStep(step + 1)
   }
+  if (trackingId) return <section className="sr-panel sr-wizard sr-result">
+    <span className="sr-feature-icon"><Icon name="check" /></span><h2>Complaint submitted</h2>
+    <p role="status">Tracking ID <strong>{trackingId}</strong></p>
+    <button type="button" className="sr-button sr-secondary" onClick={() => {
+      setTrackingId(''); setValues({ priority: 'Normal', privacy: 'Identified' }); setCategoryQuery(''); setStep(0)
+    }}>Submit another complaint</button>
+  </section>
   if (complete) return <section className="sr-panel sr-wizard sr-result">
     <span className="sr-feature-icon"><Icon name="check" /></span><h2>Preview complete</h2>
     <p>{complaint ? 'Example tracking ID: SR-NBU-2026-000129. ' : ''}This demonstration did not create a real record or send any files.</p>
     <button className="sr-button sr-secondary" onClick={() => setComplete(false)}>Back to review</button>
   </section>
   return <section className="sr-panel sr-wizard">
-    <div className="sr-panel-head"><div><h2>{title}</h2><p>Step {step + 1} of {steps.length}</p></div>{!submitApplication && <span className="sr-demo-chip">UI demonstration</span>}</div>
+    <div className="sr-panel-head"><div><h2>{title}</h2><p>Step {step + 1} of {steps.length}</p></div>{!connectedComplaint && !submitApplication && <span className="sr-demo-chip">UI demonstration</span>}</div>
     <ol className="sr-steps">{steps.map((name, index) => <li key={name} aria-current={step === index ? 'step' : undefined} data-done={index < step}>
       <span>{index < step ? <Icon name="check" size={14} /> : index + 1}</span>{name}</li>)}</ol>
     <form key={current} className="sr-form" onSubmit={next}>
       {current === 'Category' && <>
         <Field label="Find a category"><input type="search" placeholder="Search categories" value={categoryQuery} onChange={e => setCategoryQuery(e.target.value)} /></Field>
-        <fieldset><legend>Complaint category</legend><div className="sr-choice-grid">{categories.filter(category => category.toLowerCase().includes(categoryQuery.toLowerCase())).map(category =>
-          <label className="sr-choice" key={category}><input type="radio" name="category" checked={values.category === category} onChange={() => set('category', category)} />{category}</label>)}</div></fieldset>
+        <fieldset><legend>Complaint category</legend><div className="sr-choice-grid">{choices.filter(category => category.name.toLowerCase().includes(categoryQuery.toLowerCase())).map(category =>
+          <label className="sr-choice" key={category.id}><input type="radio" name="category" checked={values.category === category.id} onChange={() => set('category', category.id)} />{category.name}</label>)}</div></fieldset>
       </>}
       {current === 'Details' && <>
         <Field label="Complaint title"><input required minLength={5} maxLength={150} value={values.title ?? ''} onChange={e => set('title', e.target.value)} /></Field>
         <Field label="Detailed description"><textarea required minLength={20} maxLength={5000} rows={5} value={values.description ?? ''} onChange={e => set('description', e.target.value)} /></Field>
-        <div className="sr-form-grid">
+        {!connectedComplaint && <div className="sr-form-grid">
           <Field label="Related unit"><select value={values.unit ?? ''} onChange={e => set('unit', e.target.value)}><option value="">Select a unit</option><option>Computer Science</option><option>Student Affairs</option><option>Facilities</option></select></Field>
           <Field label="Suggested priority"><select value={values.priority} onChange={e => set('priority', e.target.value)}><option>Normal</option><option>Urgent</option></select></Field>
-        </div>
+        </div>}
         {customFields.map(field => <Field key={field.id} label={field.label}>
           {field.type === 'textarea'
             ? <textarea required={field.required} rows={3} maxLength={1000} value={values['custom-' + field.id] ?? ''} onChange={e => set('custom-' + field.id, e.target.value)} />
@@ -170,14 +197,14 @@ export function Wizard({ kind, submitApplication, submitting = false }: { kind: 
       {current === 'Select file' && <Field label="Student CSV" help="Use the columns full_name,email,matric."><input type="file" accept=".csv,text/csv" onChange={e => void readCsv(e.target.files?.[0])} /></Field>}
       {current === 'Validate' && <><p>{csvRows.length} valid student records</p><ul>{csvRows.slice(0, 10).map((row,index) => <li key={index}>{row[0]} · {row[2]}</li>)}</ul></>}
       {current === 'Review' && <>
-        {csv ? <p>{csvRows.length} student records ready to review.</p> : <dl className="sr-review">{Object.entries(values).filter(([name,value]) => value && (complaint || !['priority','privacy'].includes(name))).map(([key,value]) => <div key={key}><dt>{customFields.find(field => 'custom-' + field.id === key)?.label ?? key}</dt><dd>{value}</dd></div>)}</dl>}
+        {csv ? <p>{csvRows.length} student records ready to review.</p> : <dl className="sr-review">{Object.entries(values).filter(([name,value]) => value && (connectedComplaint ? name !== 'priority' : (complaint || !['priority','privacy'].includes(name)))).map(([key,value]) => <div key={key}><dt>{customFields.find(field => 'custom-' + field.id === key)?.label ?? key}</dt><dd>{connectedComplaint && key === 'category' ? choices.find(category => category.id === value)?.name : value}</dd></div>)}</dl>}
         {files.length > 0 && <p>Local files: {files.map(file => file.name).join(', ')}</p>}
-        <p className="sr-notice">{submitApplication ? 'Review your entries before sending them to SmartResolve.' : 'Review your entries. This preview does not submit information to SmartResolve.'}</p>
+        <p className="sr-notice">{submitApplication || connectedComplaint ? 'Review your entries before sending them to SmartResolve.' : 'Review your entries. This preview does not submit information to SmartResolve.'}</p>
       </>}
       {error && <p role="alert" className="sr-error">{error}</p>}
       <div className="sr-form-actions">
-        {step > 0 && <button type="button" className="sr-button sr-secondary" onClick={() => { setStep(step - 1); setError('') }}><Icon name="back" size={17} />Back</button>}
-        <button type="submit" className="sr-button sr-primary" disabled={submitting}>{step === steps.length - 1 ? (submitApplication ? 'Submit application' : 'Finish demo review') : 'Continue'}<Icon name={step === steps.length - 1 ? 'check' : 'arrow'} size={17} /></button>
+        {step > 0 && <button type="button" className="sr-button sr-secondary" disabled={sendingComplaint} onClick={() => { setStep(step - 1); setError('') }}><Icon name="back" size={17} />Back</button>}
+        <button type="submit" className="sr-button sr-primary" disabled={submitting || sendingComplaint}>{step === steps.length - 1 ? (connectedComplaint ? 'Submit complaint' : submitApplication ? 'Submit application' : 'Finish demo review') : 'Continue'}<Icon name={step === steps.length - 1 ? 'check' : 'arrow'} size={17} /></button>
       </div>
     </form>
   </section>

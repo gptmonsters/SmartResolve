@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Wizard } from './forms'
 import { Badge, Icon } from './components'
 
 type Category = { id: string; name: string }
@@ -7,7 +8,6 @@ type Request = (action: string, form: FormData) => Promise<unknown>
 
 export function StudentComplaintForm({ request }: { request: Request }) {
   const [categories, setCategories] = useState<Category[] | null>(null)
-  const [tracking, setTracking] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   async function open() {
@@ -16,37 +16,21 @@ export function StudentComplaintForm({ request }: { request: Request }) {
     try {
       const result = await request('student-complaint-categories', new FormData()) as { categories: Category[] }
       setCategories(result.categories)
-      setTracking('')
     } catch { setError('Could not load complaint categories. Try again.') }
     finally { setBusy(false) }
   }
 
-  return <section className="sr-panel sr-section" aria-label="Submit complaint">
-    <h2>Submit a complaint</h2>
-    {error && <p className="sr-error" role="alert">{error}</p>}
-    {tracking && <p className="sr-notice" role="status">Complaint submitted. Tracking ID <strong>{tracking}</strong></p>}
-    {(categories === null || tracking) && <button type="button" className="sr-button sr-primary" disabled={busy} onClick={() => void open()}><Icon name="plus" size={18} />{tracking ? 'Submit another complaint' : 'Open complaint form'}</button>}
-    {categories?.length === 0 && <p>No active complaint categories are available for your institution.</p>}
-    {categories && categories.length > 0 && !tracking && <form className="sr-form" onSubmit={async event => {
-      event.preventDefault()
-      if (busy) return
-      const data = new FormData(event.currentTarget)
-      setBusy(true)
-      setError('')
-      try {
-        const result = await request('submit-complaint', data) as { trackingId?: string }
-        if (!result.trackingId) throw new Error('Missing tracking ID')
-        setTracking(result.trackingId)
-      } catch { setError('Submission could not be confirmed. Contact your institution before sending the same complaint again.') }
-      finally { setBusy(false) }
-    }}>
-      <label>Complaint category<select required name="categoryId" defaultValue=""><option value="" disabled>Select a category</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-      <label>Title<input required name="title" minLength={5} maxLength={150} /></label>
-      <label>Description<textarea required name="description" minLength={20} maxLength={5000} /></label>
-      <label>Privacy<select name="privacy"><option value="identified">Identified</option><option value="confidential">Confidential</option></select></label>
-      <p>Confidential complaints restrict access to your identity.</p>
-      <button className="sr-button sr-primary" disabled={busy}>Submit complaint</button>
-    </form>}
+  return <section aria-label="Submit complaint">
+    {categories?.length ? <Wizard kind="complaint" connectedComplaint={{ categories, submit: async form => {
+      const result = await request('submit-complaint', form) as { trackingId?: string }
+      if (!result.trackingId) throw new Error('Missing tracking ID')
+      return result.trackingId
+    } }} /> : <div className="sr-panel sr-section">
+      <h2>Submit a complaint</h2>
+      {error && <p className="sr-error" role="alert">{error}</p>}
+      {categories?.length === 0 && <p>No active complaint categories are available for your institution.</p>}
+      <button type="button" className="sr-button sr-primary" disabled={busy} onClick={() => void open()}><Icon name="plus" size={18} />{categories ? 'Refresh categories' : 'Open complaint form'}</button>
+    </div>}
   </section>
 }
 
