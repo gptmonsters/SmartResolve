@@ -235,7 +235,9 @@ Deno.serve(async request => {
           p_category_id: id(form, 'categoryId'), p_title: title, p_description: description,
           p_confidential: privacy === 'confidential',
         })
-        return result({ trackingId: complaint.tracking_id }, 201)
+        const saved = Array.isArray(complaint) ? complaint[0] : complaint
+        if (typeof saved?.tracking_id !== 'string') throw new RequestError(502, 'Missing complaint reference.')
+        return result({ trackingId: saved.tracking_id }, 201)
       }
       case 'management': {
         requireMfa(token)

@@ -66,7 +66,11 @@ try {
           ] }, headers })
           return
         }
-        const data = payload.includes('name="action"\r\n\r\napplications') ? { applications: [{ id: 'fixture-review', name: 'Reviewer Fixture School', status: 'pending' }] }
+        const sampleComplaint = { id: 'fixture-complaint', tracking_id: 'SR-FIXTURE-2026-000001', title: 'Fixture broken equipment', status: 'pending', confidential: true, complaint_categories: { name: 'Facilities' } }
+        const data = payload.includes('student-complaint-categories') ? { categories: [{ id: 'fixture-category', name: 'Facilities' }] }
+          : payload.includes('submit-complaint') ? { trackingId: sampleComplaint.tracking_id }
+          : payload.includes('institution-complaints') ? { complaints: [sampleComplaint] }
+          : payload.includes('name="action"\r\n\r\napplications') ? { applications: [{ id: 'fixture-review', name: 'Reviewer Fixture School', status: 'pending' }] }
           : payload.includes('name="action"\r\n\r\ndirectory') ? { institutions: [] }
           : payload.includes('name="action"\r\n\r\nstatus') ? { applications: [] }
           : payload.includes('name="action"\r\n\r\napply') ? { id: 'fixture-application' }
@@ -118,6 +122,14 @@ try {
       await page.getByText('Signed in to your institution account.').waitFor()
       assert.match(studentRequest, /FIXTURE/)
       assert.match(studentRequest, /institution-sign-in/)
+      await page.getByRole('button', { name: 'Open complaint form' }).click()
+      const complaint = page.getByRole('region', { name: 'Submit complaint' })
+      await complaint.locator('select[name="categoryId"]').selectOption('fixture-category')
+      await complaint.getByLabel('Title', { exact: true }).fill('Fixture broken equipment')
+      await complaint.getByLabel('Description', { exact: true }).fill('The fixture equipment needs inspection.')
+      await complaint.locator('select[name="privacy"]').selectOption('confidential')
+      await complaint.getByRole('button', { name: 'Submit complaint', exact: true }).click()
+      await complaint.getByText('SR-FIXTURE-2026-000001', { exact: true }).waitFor()
       await page.getByRole('link', { name: 'Activate an account' }).click()
       await page.getByLabel('Official contact email').fill('student@example.test')
       await page.getByLabel('Password', { exact: true }).fill('FixturePassword1!')
@@ -231,6 +243,10 @@ try {
         await page.getByRole('button', { name: 'Open institution navigation' }).click()
         await page.getByRole('navigation', { name: 'Institution Admin navigation' }).getByRole('button', { name: title, exact: true }).click()
       }
+      await navigateInstitution('Complaint management')
+      await page.getByRole('button', { name: 'Load complaints' }).click()
+      await page.getByRole('heading', { name: 'Fixture broken equipment' }).waitFor()
+      await page.getByText('Confidential', { exact: true }).waitFor()
       await navigateInstitution('Institution structure')
       await page.getByLabel('Unit name').fill('Fixture Department')
       await page.getByRole('button', { name: 'Add unit' }).click()
