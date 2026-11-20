@@ -189,6 +189,7 @@ Deno.serve(async request => {
     if (!uuid.test(user.id) || !user.email_confirmed_at) throw new RequestError(403, 'Verify your email first.')
     const form = await boundedForm(request)
     switch (form.get('action')) {
+      case 'student-complaints':
       case 'student-complaint-categories':
       case 'submit-complaint':
       case 'institution-complaints': {
@@ -216,6 +217,17 @@ Deno.serve(async request => {
             ...scope, select: 'id,tracking_id,title,status,confidential,created_at,complaint_categories(name)',
             order: 'created_at.desc,id.desc', limit: '50',
           }) })
+        }
+        if (action === 'student-complaints') {
+          const query = new URLSearchParams({
+            ...scope, select: 'id,tracking_id,title,status,confidential,created_at,complaint_categories(name)',
+            order: 'created_at.desc,id.desc', limit: '50',
+          })
+          const response = await fetch(supabaseUrl + '/rest/v1/complaints?' + query, {
+            headers: { apikey: publicKey!, authorization: 'Bearer ' + token },
+          })
+          if (!response.ok) throw new RequestError(502, 'Could not load complaints.')
+          return result({ complaints: await response.json() })
         }
         if (action === 'student-complaint-categories') {
           return result({ categories: await rows('complaint_categories', {
