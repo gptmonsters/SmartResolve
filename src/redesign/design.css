@@ -391,3 +391,6 @@
   .sr .institution-manager .management-panel { padding: 12px; }
   .sr :is(.application-flow, .institution-manager) form > .public-button { width: 100%; }
 }
+
+.sr .application-flow .sr-choice { display: flex; }
+.sr .application-flow .sr-choice input { width: auto; flex: 0 0 auto; }
