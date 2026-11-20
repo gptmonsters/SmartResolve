@@ -192,8 +192,8 @@ try {
       const managementCard = page.locator('.sr-reviewer-shell .management-card').first()
       await managementCard.waitFor()
       const themeColors = await managementCard.evaluate(card => ({
-        background: getComputedStyle(card).backgroundColor,
-        surface: getComputedStyle(card.closest('.sr')).getPropertyValue('--surface').trim(),
+        background: globalThis.getComputedStyle(card).backgroundColor,
+        surface: globalThis.getComputedStyle(card.closest('.sr')).getPropertyValue('--surface').trim(),
       }))
       assert.equal(themeColors.surface, '#1b2d26')
       assert.equal(themeColors.background, 'rgb(27, 45, 38)')
