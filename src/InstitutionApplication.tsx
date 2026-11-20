@@ -5,7 +5,8 @@ import type { RecordItem } from './redesign/model'
 import type { FormEvent, ReactNode } from 'react'
 
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
-const developmentPreview = ["https://smart-resolve-omega.vercel.app", "https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app', 'https://smart-resolve-git-phase-a-ui-redesign-uknow-users-projects.vercel.app'].includes(window.location.origin)
+const redesignPreviewOrigin = 'https://smart-resolve-git-phase-a-ui-redesign-uknow-users-projects.vercel.app'
+const developmentPreview = ["https://smart-resolve-omega.vercel.app", "https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app', redesignPreviewOrigin].includes(window.location.origin)
 const endpoint = (env.VITE_SUPABASE_URL ?? (developmentPreview ? 'https://tpwcopgahxfmrjohdifi.supabase.co' : undefined))?.replace(/\/$/, '')
 const key = env.VITE_SUPABASE_PUBLISHABLE_KEY ?? (developmentPreview ? 'sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR' : undefined)
 
@@ -541,9 +542,12 @@ else if (recoveryQuery.get('enrollment-confirmed') === '1') {
 const invitationCallback = new URLSearchParams(window.location.search).get('staff-invite') === '1'
 const invitationFragment = invitationCallback ? new URLSearchParams(window.location.hash.slice(1)) : null
 let invitationToken = invitationFragment?.get('type') === 'invite' ? invitationFragment.get('access_token') : null
-if (invitationCallback) window.history.replaceState(null, '', '/#staff-invite')
+if (invitationCallback) {
+  const redesigned = window.location.origin === redesignPreviewOrigin || recoveryQuery.get('ui-review') === '1'
+  window.history.replaceState(null, '', redesigned ? '/?ui-review=1#/staff-invite' : '/#staff-invite')
+}
 
-export function StaffInvitation() {
+export function StaffInvitation({ activationHref = '#enrollment' }: { activationHref?: string }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [complete, setComplete] = useState(false)
@@ -580,7 +584,7 @@ export function StaffInvitation() {
       <button className="public-button" disabled={busy}>Save password</button>
     </form> : <>
       {!complete && <p>Open the complete invitation link from your email to set your password.</p>}
-      <a href="#enrollment">Continue to institution activation</a>
+      <a href={activationHref}>Continue to institution activation</a>
     </>}
   </div>
 }

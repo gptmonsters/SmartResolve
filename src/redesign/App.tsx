@@ -1,6 +1,6 @@
 import { InstitutionWorkspace } from './InstitutionWorkspace'
 import { ReviewerWorkspace } from './ReviewerWorkspace'
-import { InstitutionApplication, ReviewerRecovery } from '../InstitutionApplication'
+import { InstitutionApplication, ReviewerRecovery, StaffInvitation } from '../InstitutionApplication'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Brand, Dialog, Icon } from './components'
@@ -24,7 +24,6 @@ const publicRoutes: Record<string, { title: string; copy: string; fields?: strin
   unauthorized: { title:'Access restricted',copy:'Your current account does not have access to this workspace.' },
   suspended: { title:'Institution access suspended',copy:'Contact your institution administrator for details. Authorized representatives can submit an appeal.' },
   appeal: { title:'Submit a suspension appeal',copy:'Explain the steps your institution has taken to resolve the issue.',fields:['Institution code','Appeal reason'],action:'Review appeal' },
-  'staff-invite': { title:'Accept staff invitation',copy:'A staff invitation links your verified email to one institution.',fields:['New password','Confirm password'],action:'Review invitation acceptance' },
   support: { title:'Help and support',copy:'For help with access or a complaint, contact your institution’s student services or designated support team.',fields:['Contact email','Support topic','Message'],action:'Review support request' },
 }
 
@@ -79,6 +78,10 @@ function PublicPage({ page, themeControl }: { page: string; themeControl: ReactN
   const item = publicRoutes[page]
   const [reviewed, setReviewed] = useState(false)
   if (page === 'account-sign-in' || page === 'account-activation') return <ConnectedAccount activation={page === 'account-activation'} themeControl={themeControl} />
+  if (page === 'staff-invite') return <section className="sr-panel sr-section sr-public-form sr-connected-account">
+    <h1>Accept your staff invitation</h1>
+    <StaffInvitation activationHref="#/account-activation" />
+  </section>
   if (page === 'recovery' || page === 'reset') return <section className="sr-panel sr-section sr-public-form sr-connected-account">
     <h1>{page === 'reset' ? 'Choose a new password' : 'Recover account access'}</h1>
     {page === 'recovery' && <p>Use the verified email your institution registered for you.</p>}
@@ -188,7 +191,7 @@ export function DesignApp() {
       </div>
     </div> : <>
       <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/account-sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
-      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation', 'recovery', 'reset', 'register', 'status', 'first-admin', 'platform-review'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} themeControl={themeControl} /></main>
+      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation', 'recovery', 'reset', 'register', 'status', 'first-admin', 'platform-review', 'staff-invite'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} themeControl={themeControl} /></main>
       <footer className="sr-public-footer"><Brand /><a href="#/status">Application status</a><a href="#/support">Contact and support</a><a href="#/account-sign-in">Sign in</a></footer>
     </>}
     {search && <Dialog title="Find a workspace page" onClose={() => setSearch(false)}>
