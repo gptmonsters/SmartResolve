@@ -57,6 +57,7 @@ try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
     try {
       let firstMfaSetup = false
+      let categoryExists = false
       let reviewerAllowed = false
       let reviewerMfaRequests = 0
       await page.route('https://tpwcopgahxfmrjohdifi.supabase.co/**', async route => {
@@ -73,8 +74,10 @@ try {
           return
         }
         if (path === '/auth/v1/user' && req.method() === 'GET') reviewerMfaRequests += 1
+        if (payload.includes('create-category')) categoryExists = true
+        if (payload.includes('remove-category')) categoryExists = false
         if (payload.includes('name="action"\r\n\r\nmanagement')) {
-          await route.fulfill({ json: { role: 'first_admin', units: [], categories: [], permissions: [], enrollments: [
+          await route.fulfill({ json: { role: 'first_admin', units: [], categories: categoryExists ? [{ id: 'fixture-category', name: 'Fixture Category' }] : [], permissions: [], enrollments: [
             { id: 'fixture-staff', full_name: 'Fixture Staff', email: 'staff@example.test', role: 'officer', activated_at: null, expires_at: '2099-01-01T00:00:00Z' },
           ] }, headers })
           return
@@ -278,7 +281,15 @@ try {
       await checkStackedField(page.getByLabel('Category name'))
       await page.getByLabel('Category name').fill('Fixture Category')
       await page.getByRole('button', { name: 'Add category' }).click()
-      await page.getByText('Saved.', { exact: true }).waitFor()
+      const categoryCard = page.locator('.sr-category-card').filter({ hasText: 'Fixture Category' })
+      await categoryCard.waitFor()
+      await categoryCard.getByRole('button', { name: 'Remove Fixture Category' }).click()
+      await page.getByRole('dialog', { name: 'Remove complaint category?' }).getByRole('button', { name: 'Cancel' }).click()
+      await categoryCard.waitFor()
+      await categoryCard.getByRole('button', { name: 'Remove Fixture Category' }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Confirm removal' }).click()
+      await page.getByText('Category removed.', { exact: true }).waitFor()
+      await categoryCard.waitFor({ state: 'hidden' })
       const requestsBefore = reviewerMfaRequests
       await page.goto(base + '/?ui-review=1#/platform-review')
       await page.getByLabel('Official contact email').fill('applicant@example.test')

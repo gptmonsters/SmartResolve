@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Badge, Icon } from './redesign/components'
+import { Badge, Dialog, Icon } from './redesign/components'
 import type { FormEvent } from 'react'
 
 type Entry = { full_name: string; email: string; matric?: string; role: string; unit_id?: string }
@@ -93,6 +93,7 @@ export function InstitutionManager({ load, change, directory, fixedSection }: {
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
+  const [categoryToRemove, setCategoryToRemove] = useState<Workspace['categories'][number] | null>(null)
   const [selectedSection, setSection] = useState<Section | null>(null)
   const section = fixedSection ?? selectedSection
   const heading = useRef<HTMLHeadingElement>(null)
@@ -129,7 +130,7 @@ export function InstitutionManager({ load, change, directory, fixedSection }: {
     try {
       await change(action, form)
       onSuccess?.()
-      setMessage(action === 'invite-staff' ? 'Invitation sent.' : 'Saved.')
+      setMessage(action === 'invite-staff' ? 'Invitation sent.' : action === 'remove-category' ? 'Category removed.' : 'Saved.')
       try { setWorkspace(await load()) } catch { setMessage('Saved. Reload this page to see the updated records.') }
     } catch (error) {
       if (action === 'invite-staff') {
@@ -296,11 +297,29 @@ export function InstitutionManager({ load, change, directory, fixedSection }: {
       </>}
       {section === 'categories' && <>
       {workspace.categories.length === 0 && <p className="muted">No complaint categories yet.</p>}
-      <ul>{workspace.categories.map(item => <li key={item.id}>{item.name}</li>)}</ul>
+      {workspace.categories.length > 0 && <ul className="sr-category-list">{workspace.categories.map(item => <li className="sr-category-card" key={item.id}>
+        <span className="sr-feature-icon"><Icon name="folder" size={18} /></span>
+        <strong>{item.name}</strong>
+        <button type="button" className="sr-button sr-secondary" disabled={busy} aria-label={'Remove ' + item.name} onClick={() => setCategoryToRemove(item)}>Remove</button>
+      </li>)}</ul>}
       <form onSubmit={event => submit('create-category', event)}>
         <label>Category name<input name="name" minLength={2} maxLength={160} required /></label>
         <button className="public-button" disabled={busy}>Add category</button>
       </form>
+      {categoryToRemove && <Dialog title="Remove complaint category?" onClose={() => { if (!busy) setCategoryToRemove(null) }}>
+        <p>Remove {categoryToRemove.name} from new complaints? Existing complaints will keep this category.</p>
+        <div className="sr-inline">
+          <button type="button" className="sr-button sr-secondary" disabled={busy} onClick={() => setCategoryToRemove(null)}>Cancel</button>
+          <button type="button" className="sr-button sr-primary" disabled={busy} onClick={() => {
+            const form = new FormData()
+            form.set('categoryId', categoryToRemove.id)
+            setCategoryToRemove(null)
+            void save('remove-category', form, () => {
+              setWorkspace(current => current ? { ...current, categories: current.categories.filter(item => item.id !== categoryToRemove.id) } : current)
+            })
+          }}>Confirm removal</button>
+        </div>
+      </Dialog>}
       </>}
       </div>}
     </>}
