@@ -337,7 +337,7 @@
 
 .sr-public-main:has(.sr-reviewer-shell) { max-width: none; padding: 0; }
 .sr-public-form:has(.sr-reviewer-shell) { display: contents; }
-.sr-public-form:has(.sr-reviewer-shell) > h1 { display: none; }
+.sr-public-form:has(.sr-reviewer-shell) > :is(h1, p, .sr-button) { display: none; }
 .sr:has(.sr-reviewer-shell) > :is(.sr-public-header, .sr-public-footer) { display: none; }
 .sr-reviewer-nav-item { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 40px; padding: 9px 10px; color: var(--subtle); border-radius: 8px; }
 .sr-reviewer-nav-item[aria-current], .sr-reviewer-nav-item:hover { background: var(--tint); color: var(--brand-text); }
@@ -350,4 +350,3 @@
   .sr-reviewer-shell[data-collapsed='true'] .sr-reviewer-nav-item { justify-content: center; }
 }
 
-.sr-public-form:has(.sr-reviewer-shell) > .sr-button { display: none; }
