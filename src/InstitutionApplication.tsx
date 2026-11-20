@@ -41,7 +41,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, redesignedAccounts = false, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; redesignedAccounts?: boolean; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }, session: { signOut: () => void; busy: boolean }) => ReactNode }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderInstitutionWorkspace, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderInstitutionWorkspace?: (load: Parameters<typeof InstitutionManager>[0]['load'], change: Parameters<typeof InstitutionManager>[0]['change'], session: { signOut: () => void; busy: boolean }) => ReactNode; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }, session: { signOut: () => void; busy: boolean }) => ReactNode }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -56,7 +56,6 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
   const [signedInEmail, setSignedInEmail] = useState('')
   const [memberRole, setMemberRole] = useState('')
   const memberAdmin = ['admin', 'first_admin'].includes(memberRole)
-  const [accountDirectory, setAccountDirectory] = useState<'students' | 'staff' | null>('students')
   const loadManagement = useCallback(() => applicationRequest('management', token), [token])
 
   async function loadWorkspace(accessToken: string) {
@@ -255,6 +254,10 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
     setStatus('')
   }
 
+  if (management && assured && renderInstitutionWorkspace) {
+    return renderInstitutionWorkspace(loadManagement, (action, form) => applicationRequest(action, token, form), { signOut, busy })
+  }
+
   const content = <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
@@ -309,13 +312,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         }}>{assured ? 'Manage institution accounts' : 'Verify with authenticator to manage accounts'}</button>}
       {management && assured && <>
         <button type="button" className="link management-back" onClick={() => setManagement(false)}>← Back to institution account</button>
-        {redesignedAccounts && <nav className="sr-tabs" aria-label="Institution account sections">
-          <button type="button" className="sr-button" aria-current={accountDirectory === 'students' ? 'page' : undefined} onClick={() => setAccountDirectory('students')}>Students</button>
-          <button type="button" className="sr-button" aria-current={accountDirectory === 'staff' ? 'page' : undefined} onClick={() => setAccountDirectory('staff')}>Staff &amp; permissions</button>
-          <button type="button" className="sr-button" aria-current={!accountDirectory ? 'page' : undefined} onClick={() => setAccountDirectory(null)}>All management tools</button>
-        </nav>}
-        <InstitutionManager key={redesignedAccounts ? accountDirectory ?? 'all' : 'legacy'} directory={redesignedAccounts ? accountDirectory ?? undefined : undefined} load={loadManagement}
-          change={(action, form) => applicationRequest(action, token, form)} />
+        <InstitutionManager load={loadManagement} change={(action, form) => applicationRequest(action, token, form)} />
       </>}
       {!management && !memberKind && !enrollment && (!reviewer || assured) && <section data-review-section={reviewer ? 'applications' : undefined}>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>

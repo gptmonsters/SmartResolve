@@ -1,3 +1,4 @@
+import { InstitutionWorkspace } from './InstitutionWorkspace'
 import { ReviewerWorkspace } from './ReviewerWorkspace'
 import { InstitutionApplication, ReviewerRecovery } from '../InstitutionApplication'
 import { useEffect, useState } from 'react'
@@ -56,7 +57,7 @@ function Landing() {
   </>
 }
 
-function ConnectedAccount({ activation }: { activation: boolean }) {
+function ConnectedAccount({ activation, themeControl }: { activation: boolean; themeControl: ReactNode }) {
   const [account, setAccount] = useState<'student' | 'staff'>('student')
   return <section className="sr-panel sr-section sr-public-form sr-connected-account">
     <h1>{activation ? 'Activate your institution account' : 'Sign in to SmartResolve'}</h1>
@@ -66,7 +67,7 @@ function ConnectedAccount({ activation }: { activation: boolean }) {
         <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'student'} onChange={() => setAccount('student')} />Student</label>
         <label className="sr-choice"><input type="radio" name="connected-account-type" checked={account === 'staff'} onChange={() => setAccount('staff')} />Staff or admin</label>
       </div></fieldset>
-      <InstitutionApplication key={account} memberKind={account} redesignedAccounts />
+      <InstitutionApplication key={account} memberKind={account} renderInstitutionWorkspace={(load, change, session) => <InstitutionWorkspace load={load} change={change} session={session} themeControl={themeControl} />} />
     </>}
     <div className="sr-inline">{activation
       ? <RouteLink to="account-sign-in">Back to sign in</RouteLink>
@@ -77,7 +78,7 @@ function ConnectedAccount({ activation }: { activation: boolean }) {
 function PublicPage({ page, themeControl }: { page: string; themeControl: ReactNode }) {
   const item = publicRoutes[page]
   const [reviewed, setReviewed] = useState(false)
-  if (page === 'account-sign-in' || page === 'account-activation') return <ConnectedAccount activation={page === 'account-activation'} />
+  if (page === 'account-sign-in' || page === 'account-activation') return <ConnectedAccount activation={page === 'account-activation'} themeControl={themeControl} />
   if (page === 'recovery' || page === 'reset') return <section className="sr-panel sr-section sr-public-form sr-connected-account">
     <h1>{page === 'reset' ? 'Choose a new password' : 'Recover account access'}</h1>
     {page === 'recovery' && <p>Use the verified email your institution registered for you.</p>}
