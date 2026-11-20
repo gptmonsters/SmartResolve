@@ -350,3 +350,17 @@
   .sr-reviewer-shell[data-collapsed='true'] .sr-reviewer-nav-item { justify-content: center; }
 }
 
+
+.sr .institution-manager :is(.management-card, .management-panel) {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+.sr .institution-manager .management-card:hover {
+  background: var(--tint);
+  border-color: var(--control-border);
+}
+.sr .institution-manager .management-card > span:not(.management-card-arrow) { color: var(--subtle); }
+.sr .institution-manager :is(.management-panel summary, .management-card-arrow, .link) { color: var(--brand-text); }
+.sr .institution-manager .public-button { background: var(--brand); }
+.sr .institution-manager .public-button:hover { background: var(--brand-hover); }

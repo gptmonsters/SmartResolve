@@ -182,6 +182,21 @@ try {
       await page.getByRole('button', { name: 'Verify code' }).click()
       await page.getByRole('button', { name: 'Manage institution accounts', exact: true }).click()
       await page.getByRole('heading', { name: 'Institution overview', exact: true }).waitFor()
+      const accountSummary = page.getByRole('region', { name: 'Institution account summary' })
+      await accountSummary.getByText('Pending activation', { exact: true }).waitFor()
+      await accountSummary.getByRole('article').filter({ hasText: 'Pending activation' }).getByText('1', { exact: true }).waitFor()
+      await accountSummary.getByRole('article').filter({ hasText: 'Staff' }).getByText('1', { exact: true }).waitFor()
+      await page.locator('.sr-reviewer-shell').getByLabel('Theme').selectOption('dark')
+      await page.getByRole('button', { name: 'Open institution navigation' }).click()
+      await page.getByRole('navigation', { name: 'Institution Admin navigation' }).getByRole('button', { name: 'All management tools', exact: true }).click()
+      const managementCard = page.locator('.sr-reviewer-shell .management-card').first()
+      await managementCard.waitFor()
+      const themeColors = await managementCard.evaluate(card => ({
+        background: getComputedStyle(card).backgroundColor,
+        surface: getComputedStyle(card.closest('.sr')).getPropertyValue('--surface').trim(),
+      }))
+      assert.equal(themeColors.surface, '#1b2d26')
+      assert.equal(themeColors.background, 'rgb(27, 45, 38)')
       assert.equal(await page.getByRole('heading', { name: 'Register your institution', exact: true }).count(), 0)
       assert.equal(await page.getByRole('link', { name: 'Check application status', exact: true }).count(), 0)
       await page.getByRole('button', { name: 'Open institution navigation' }).click()
