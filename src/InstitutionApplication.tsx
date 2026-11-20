@@ -438,10 +438,11 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
 
 const reviewerRecoveryKey = 'smartresolve-reviewer-recovery'
 const memberRecoveryKey = 'smartresolve-member-recovery'
-const memberRecoveryPath = '/?ui-review=1&account-recovery=1'
-const memberResetPath = '/?ui-review=1#/reset'
+const publicDomain = window.location.origin === 'https://smart-resolve-omega.vercel.app'
+const memberRecoveryPath = publicDomain ? '/?account-recovery=1' : '/?ui-review=1&account-recovery=1'
+const memberResetPath = publicDomain ? '/#/reset' : '/?ui-review=1#/reset'
 const recoveryQuery = new URLSearchParams(window.location.search)
-const memberRecoveryCallback = recoveryQuery.get('ui-review') === '1' && recoveryQuery.get('account-recovery') === '1'
+const memberRecoveryCallback = (publicDomain || recoveryQuery.get('ui-review') === '1') && recoveryQuery.get('account-recovery') === '1'
 const memberRecoveryCode = memberRecoveryCallback ? recoveryQuery.get('code') : null
 const recoveryCallback = !memberRecoveryCallback && (recoveryQuery.get('reviewer-recovery') === '1' || (
   recoveryQuery.has('code') && localStorage.getItem(reviewerRecoveryKey) !== null

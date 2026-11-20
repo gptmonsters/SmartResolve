@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 const { chromium } = await import(pathToFileURL(join(env.RUNNER_TEMP, 'smartresolve-browser', 'node_modules', 'playwright', 'index.mjs')).href)
 const browser = await chromium.launch()
 const base = env.CHECK_URL
+const production = base === 'https://smart-resolve-omega.vercel.app'
 try {
   for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport })
@@ -25,10 +26,10 @@ try {
       await page.getByLabel('Password', { exact: true }).waitFor({ timeout: 8000 })
       await page.getByLabel('Staff or admin').check()
       await page.getByLabel('Verified school email').waitFor({ timeout: 8000 })
-      await page.getByRole('link', { name: 'Activate an institution account' }).click()
+      await page.getByRole('link', { name: production ? 'Activate an account' : 'Activate an institution account' }).click()
       await page.getByRole('heading', { name: 'Activate your institution account' }).waitFor({ timeout: 8000 })
       await page.getByRole('link', { name: 'For institutions' }).click()
-      await page.getByRole('heading', { name: 'SmartResolve for institutions' }).waitFor({ timeout: 8000 })
+      await page.getByRole('heading', { name: production ? 'Register your institution' : 'SmartResolve for institutions' }).waitFor({ timeout: 8000 })
       assert.equal(await page.getByRole('link', { name: 'Platform reviewer sign-in' }).count(), 0)
       await page.goto(base + '/#platform-review')
       await page.getByRole('heading', { name: 'Platform review', exact: true }).waitFor({ timeout: 8000 })
@@ -36,8 +37,9 @@ try {
       assert.equal(await page.getByRole('heading', { name: 'Institution applications', exact: true }).count(), 0)
       await page.getByRole('link', { name: 'Forgot password?' }).click()
       await page.getByLabel('Reviewer email').waitFor({ timeout: 8000 })
-      await page.getByRole('link', { name: 'SmartResolve' }).click()
-      await page.getByRole('heading', { name: 'Report concerns. Follow their resolution.' }).waitFor({ timeout: 8000 })
+      await page.getByRole('link', { name: 'SmartResolve', exact: true }).first().click()
+      await page.getByRole('heading', { level: 1 }).waitFor({ timeout: 8000 })
+      if (production) assert.equal(await page.getByLabel('Demo workspace').count(), 0)
     } finally { await page.close() }
   }
   if (base.startsWith('http://127.0.0.1:')) {

@@ -83,6 +83,10 @@ function PublicPage({ page, themeControl }: { page: string; themeControl: ReactN
     <h1>Accept your staff invitation</h1>
     <StaffInvitation activationHref="#/account-activation" />
   </section>
+  if (page === 'reviewer-forgot' || page === 'reviewer-reset') return <section className="sr-panel sr-section sr-public-form sr-connected-account">
+    <h1>{page === 'reviewer-reset' ? 'Choose a new password' : 'Reset your reviewer password'}</h1>
+    <ReviewerRecovery key={page} reset={page === 'reviewer-reset'} />
+  </section>
   if (page === 'recovery' || page === 'reset') return <section className="sr-panel sr-section sr-public-form sr-connected-account">
     <h1>{page === 'reset' ? 'Choose a new password' : 'Recover account access'}</h1>
     {page === 'recovery' && <p>Use the verified email your institution registered for you.</p>}
@@ -119,11 +123,11 @@ function readRoute() {
   const hash = window.location.hash.replace(/^#\/|^#/, '')
   const [part, key = 'overview'] = hash.split('/')
   if (Object.hasOwn(roles, part)) return { role: part as Role, key }
-  const accountRoute = part === 'sign-in' ? 'account-sign-in' : part === 'activation' ? 'account-activation' : part
-  return { role: null, key: accountRoute || 'home' }
+  const aliases: Record<string, string> = { 'sign-in': 'account-sign-in', activation: 'account-activation', activate: 'account-activation', enrollment: 'account-activation', institutions: 'register', recover: 'recovery' }
+  return { role: null, key: aliases[part] || part || 'home' }
 }
 
-export function DesignApp() {
+export function DesignApp({ reviewMode = true }: { reviewMode?: boolean }) {
   const [route, setRoute] = useState(readRoute)
   const [theme, setTheme] = useState<Theme>(() => {
     try {
@@ -148,7 +152,7 @@ export function DesignApp() {
   useEffect(() => {
     try { window.localStorage.setItem('smartresolve-redesign-theme', theme) } catch { /* Optional preference storage. */ }
   }, [theme])
-  const { role, key } = route
+  const { role, key } = !reviewMode && route.role ? { role: null, key: 'home' } : route
   const config = role ? roles[role] : null
   const screen = config?.screens.find(item => item.key === key)
   const options = config?.screens ?? Object.entries(publicRoutes).map(([key,item]) => ({ key,title:item.title }))
@@ -177,7 +181,7 @@ export function DesignApp() {
           <div className="sr-header-actions">
             <button className="sr-icon" aria-label="Find a page" onClick={() => { setQuery(''); setSearch(true) }}><Icon name="search" /></button>
             {role !== 'platform' && <a className="sr-icon" aria-label="Notifications" href={'#/' + role + '/notifications'}><Icon name="bell" /></a>}
-            {themeControl}{workspaces}
+            {themeControl}{reviewMode && workspaces}
             <details className="sr-profile-menu"><summary className="sr-avatar" aria-label="Profile menu">{config.user.split(' ').map(name => name[0]).join('')}</summary><div>
               <strong>{config.user}</strong><small>{config.label}</small><a href={role === 'platform' ? '#/platform/security' : role === 'admin' ? '#/admin/settings' : '#/' + role + '/profile'}>Account settings</a><a href="#/">Public website</a>
             </div></details>
@@ -192,7 +196,7 @@ export function DesignApp() {
       </div>
     </div> : <>
       <header className="sr-public-header"><div><Brand /><nav aria-label="Public navigation"><a href="#/register">For institutions</a><a href="#/support">Support</a><a className="sr-button sr-primary" href="#/account-sign-in">Sign in</a></nav><div className="sr-inline">{themeControl}{workspaces}</div></div></header>
-      <main id="sr-content" tabIndex={-1} className="sr-public-main">{!['account-sign-in', 'account-activation', 'recovery', 'reset', 'register', 'status', 'first-admin', 'platform-review', 'staff-invite'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} themeControl={themeControl} /></main>
+      <main id="sr-content" tabIndex={-1} className="sr-public-main">{reviewMode && !['account-sign-in', 'account-activation', 'recovery', 'reset', 'register', 'status', 'first-admin', 'platform-review', 'staff-invite'].includes(key) && <div className="sr-workspace-note"><span className="sr-demo-chip">UI demonstration</span><span>Use the workspace menu to review each role.</span></div>}<PublicPage key={key} page={key} themeControl={themeControl} /></main>
       <footer className="sr-public-footer"><Brand /><a href="#/status">Application status</a><a href="#/support">Contact and support</a><a href="#/account-sign-in">Sign in</a></footer>
     </>}
     {search && <Dialog title="Find a workspace page" onClose={() => setSearch(false)}>

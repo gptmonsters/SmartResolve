@@ -169,4 +169,6 @@ function App() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('SmartResolve mount point is missing')
-createRoot(root).render(<StrictMode>{new URLSearchParams(window.location.search).get('ui-review') === '1' ? <DesignApp /> : <PublicSite preview={<App />} />}</StrictMode>)
+const reviewMode = new URLSearchParams(window.location.search).get('ui-review') === '1'
+const production = window.location.origin === 'https://smart-resolve-omega.vercel.app'
+createRoot(root).render(<StrictMode>{production || reviewMode ? <DesignApp reviewMode={reviewMode} /> : <PublicSite preview={<App />} />}</StrictMode>)
