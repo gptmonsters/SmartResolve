@@ -1,6 +1,6 @@
 # SmartResolve Web UI review
 
-Open the draft Vercel preview with `?ui-review=1`. The workspace selector opens four sample roles. URLs with no review query continue to use the existing public app and its account routes.
+The main Vercel domain opens the connected application. Review routes are available by direct URL with `?ui-review=1`, such as `?ui-review=1#/student/overview`.
 
 ## Architecture
 
