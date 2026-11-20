@@ -1,9 +1,12 @@
+import { Wizard } from './redesign/forms'
 import { useCallback, useState } from 'react'
 import { InstitutionManager } from './InstitutionManager'
-import type { FormEvent } from 'react'
+import type { RecordItem } from './redesign/model'
+import type { FormEvent, ReactNode } from 'react'
 
 const env = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env
-const developmentPreview = ["https://smart-resolve-omega.vercel.app", "https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app'].includes(window.location.origin)
+const redesignPreviewOrigin = 'https://smart-resolve-git-phase-a-ui-redesign-uknow-users-projects.vercel.app'
+const developmentPreview = ["https://smart-resolve-omega.vercel.app", "https://smart-resolve-git-w5-institution-ma-8ce91f-uknow-users-projects.vercel.app", 'https://smart-resolve-git-w4-institution-on-dff671-uknow-users-projects.vercel.app', redesignPreviewOrigin].includes(window.location.origin)
 const endpoint = (env.VITE_SUPABASE_URL ?? (developmentPreview ? 'https://tpwcopgahxfmrjohdifi.supabase.co' : undefined))?.replace(/\/$/, '')
 const key = env.VITE_SUPABASE_PUBLISHABLE_KEY ?? (developmentPreview ? 'sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR' : undefined)
 
@@ -15,12 +18,12 @@ function currentNotice(notices: SuspensionNotice[] = []) {
 
 type Application = {
   id: string; name: string; status: 'pending' | 'approved' | 'rejected'
-  institution_type?: string; location?: string
+  institution_type?: string; location?: string; created_at?: string
   institution_id?: string | null
-  institutions?: { code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[] } | null
+  institutions?: { code: string; active: boolean; created_at?: string; institution_suspension_notices?: SuspensionNotice[] } | null
   institution_admin_activations?: { consumed_at: string | null } | null
 }
-type Institution = { id: string; name: string; code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[]; institution_appeals?: { id: string; reason: string }[] }
+type Institution = { created_at?: string; id: string; name: string; code: string; active: boolean; institution_suspension_notices?: SuspensionNotice[]; institution_appeals?: { id: string; reason: string }[] }
 type MfaChallenge = { factorId: string; challengeId: string; secret?: string; pending: boolean }
 type Factor = { id: string; status: string; factor_type: string; friendly_name?: string }
 const types = [['primary','Primary school'],['secondary','Secondary school'],['college','College'],['polytechnic','Polytechnic'],['university','University']]
@@ -39,7 +42,7 @@ async function applicationRequest(action: string, token: string, form = new Form
   return request('/functions/v1/institution-onboarding', form, token)
 }
 
-export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff' }) {
+export function InstitutionApplication({ reviewer = false, enrollment = false, memberKind, applicationWizard = false, statusOnly = false, renderInstitutionWorkspace, renderStudentComplaint, renderReviewerWorkspace }: { reviewer?: boolean; enrollment?: boolean; memberKind?: 'student' | 'staff'; applicationWizard?: boolean; statusOnly?: boolean; renderStudentComplaint?: (request: (action: string, form?: FormData) => Promise<unknown>) => ReactNode; renderInstitutionWorkspace?: (load: Parameters<typeof InstitutionManager>[0]['load'], change: Parameters<typeof InstitutionManager>[0]['change'], session: { signOut: () => void; busy: boolean }) => ReactNode; renderReviewerWorkspace?: (content: ReactNode, data: { applications: RecordItem[]; institutions: RecordItem[] }, session: { signOut: () => void; busy: boolean }) => ReactNode }) {
   const [token, setToken] = useState('')
   const [applications, setApplications] = useState<Application[]>([])
   const [creatingAccount, setCreatingAccount] = useState(false)
@@ -191,6 +194,17 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         return
       }
       const session = await request('/auth/v1/token?grant_type=password', JSON.stringify(login))
+      if (reviewer) {
+        try {
+          const access = await applicationRequest('reviewer-access', session.access_token)
+          if (access.allowed !== true) throw new Error('Reviewer access could not be confirmed.')
+        } catch (error) {
+          setStatus(error instanceof Error && error.cause === 403
+            ? 'This account does not have Platform Reviewer access.'
+            : 'Platform Reviewer access could not be checked. Try signing in again.')
+          return
+        }
+      }
       setToken(session.access_token)
       setSignedInEmail(session.user?.email ?? '')
       try {
@@ -208,14 +222,15 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
 
   async function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const target = event.currentTarget
-    const form = new FormData(target)
+    await submitApplication(new FormData(event.currentTarget))
+  }
+
+  async function submitApplication(form: FormData) {
     setBusy(true)
     setStatus('')
     try {
       const result = await applicationRequest('apply', token, form)
       setApplications(items => [{ id: result.id, name: String(form.get('name')).trim(), status: 'pending' }, ...items])
-      target.reset()
       setStatus('Application received.')
     } catch {
       setStatus('The application could not be submitted. Check your sign-in and evidence file.')
@@ -226,7 +241,25 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
 
   if (!endpoint || !key) return <p className="public-state">Applications are unavailable in this environment.</p>
 
-  return <div className="application-flow">
+  function signOut() {
+    setToken('')
+    setApplications([])
+    setInstitutions([])
+    setManagement(false)
+    setActivated(false)
+    setSignedInEmail('')
+    setMemberRole('')
+    setEnrollmentRole('student')
+    setAssured(false)
+    setChallenge(null)
+    setStatus('')
+  }
+
+  if (management && assured && renderInstitutionWorkspace) {
+    return renderInstitutionWorkspace(loadManagement, (action, form) => applicationRequest(action, token, form), { signOut, busy })
+  }
+
+  const content = <div className="application-flow">
     {status && <p className="public-state" role="status">{status}</p>}
     {!token ? <>
       {!memberKind && <h2>{creatingAccount ? (enrollment ? 'Create your institution account' : 'Create an applicant account') : reviewer ? 'Platform reviewer sign-in' : enrollment ? 'Sign in to activate your account' : 'Sign in as an applicant'}</h2>}
@@ -240,25 +273,13 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         <label>Password<input name="password" type="password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} minLength={8} required /></label>
         <button className="public-button" disabled={busy}>{creatingAccount ? 'Create account' : 'Sign in'}</button>
       </form>
-      {reviewer && <a href="#reviewer-forgot">Forgot password?</a>}
+      {reviewer && <a href="/#reviewer-forgot">Forgot password?</a>}
       {!reviewer && !memberKind && <button type="button" className="link" disabled={busy} onClick={() => {
         setStatus('')
         setCreatingAccount(value => !value)
       }}>{creatingAccount ? 'I already have an applicant account' : (enrollment ? 'Create your institution account' : 'Create an applicant account')}</button>}
     </> : <>
-      <button type="button" className="link" disabled={busy} onClick={() => {
-        setToken('')
-        setApplications([])
-        setInstitutions([])
-        setManagement(false)
-        setActivated(false)
-        setSignedInEmail('')
-        setMemberRole('')
-        setEnrollmentRole('student')
-        setAssured(false)
-        setChallenge(null)
-        setStatus('')
-      }}>Clear local session</button>
+      {!(reviewer && assured && renderReviewerWorkspace) && <button type="button" className="link" disabled={busy} onClick={signOut}>Sign out</button>}
       {challenge && <form onSubmit={verifyMfa}>
         <h2>Verify your authenticator</h2>
         {challenge.secret && <p>Add this setup key to your authenticator app: <code>{challenge.secret}</code></p>}
@@ -270,6 +291,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
       </form>}
       {reviewer && busy && !assured && !challenge && <p className="public-state" role="status">Checking reviewer access…</p>}
       {reviewer && !busy && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Start authenticator challenge</button>}
+      {memberRole === 'student' && renderStudentComplaint?.((action, form) => applicationRequest(action, token, form))}
       {memberKind && (!memberAdmin || assured) && <p className="public-state" role="status">Signed in to your institution account.</p>}
       {memberKind && memberAdmin && !assured && !challenge && <button type="button" className="link" disabled={busy} onClick={() => void handleAction('mfa', new FormData())}>Verify with authenticator</button>}
       {enrollment && !activated && <form onSubmit={event => {
@@ -292,10 +314,9 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         }}>{assured ? 'Manage institution accounts' : 'Verify with authenticator to manage accounts'}</button>}
       {management && assured && <>
         <button type="button" className="link management-back" onClick={() => setManagement(false)}>← Back to institution account</button>
-        <InstitutionManager load={loadManagement}
-          change={(action, form) => applicationRequest(action, token, form)} />
+        <InstitutionManager load={loadManagement} change={(action, form) => applicationRequest(action, token, form)} />
       </>}
-      {!management && !memberKind && !enrollment && (!reviewer || assured) && <section>
+      {!management && !memberKind && !enrollment && (!reviewer || assured) && <section data-review-section={reviewer ? 'applications' : undefined}>
         <h2>{reviewer ? 'Institution applications' : 'Your applications'}</h2>
         {applications.length === 0 && <p>No applications yet.</p>}
         {applications.map(item => {
@@ -344,7 +365,7 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
         </article>
         })}
       </section>}
-      {reviewer && assured && <section><h2>Institution directory</h2>
+      {reviewer && assured && <section data-review-section="institutions"><h2>Institution directory</h2>
         {institutions.map(item => {
           const notice = currentNotice(item.institution_suspension_notices)
           return <article className="application-entry" key={item.id}>
@@ -386,27 +407,53 @@ export function InstitutionApplication({ reviewer = false, enrollment = false, m
           </article>
         })}
       </section>}
-      {!management && !memberKind && !reviewer && !enrollment && !applications.some(item => item.status === 'pending' || item.status === 'approved') && <form onSubmit={apply}>
+      {!management && !memberKind && !reviewer && !enrollment && !statusOnly && !applications.some(item => item.status === 'pending' || item.status === 'approved') && (applicationWizard
+        ? <Wizard kind="institution" submitApplication={submitApplication} submitting={busy} />
+        : <form onSubmit={apply}>
         <label>Institution name<input name="name" minLength={2} maxLength={200} required /></label>
         <label>Institution type<select name="type" required>{types.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Location<input name="location" minLength={2} maxLength={300} required /></label>
         <label>Proof of authority<input name="evidence" type="file" accept="application/pdf,image/png,image/jpeg" required /></label>
         <small>PDF, PNG, or JPEG, up to 5 MB.</small>
         <button className="public-button" disabled={busy}>Submit application</button>
-      </form>}
+      </form>)}
     </>}
   </div>
+  if (reviewer && assured && renderReviewerWorkspace) {
+    return renderReviewerWorkspace(content, {
+      applications: applications.map(item => ({
+        id: item.id, title: item.name, category: item.institution_type || 'Unspecified',
+        date: item.created_at?.slice(0, 10) ?? '', detail: item.location ?? '',
+        status: item.status[0].toUpperCase() + item.status.slice(1),
+      })),
+      institutions: institutions.map(item => ({
+        id: item.id, title: item.name, status: item.active ? 'Active' : 'Suspended',
+        category: applications.find(application => application.institution_id === item.id)?.institution_type || 'Unspecified',
+        date: item.created_at?.slice(0, 10) ?? '', detail: item.code,
+      })),
+    }, { signOut, busy })
+  }
+  return content
 }
 
-const recoveryStorageKey = 'smartresolve-reviewer-recovery'
-const recoveryPage = window.location.origin + '/?reviewer-recovery=1'
+const reviewerRecoveryKey = 'smartresolve-reviewer-recovery'
+const memberRecoveryKey = 'smartresolve-member-recovery'
+const publicDomain = window.location.origin === 'https://smart-resolve-omega.vercel.app'
+const memberRecoveryPath = publicDomain ? '/?account-recovery=1' : '/?ui-review=1&account-recovery=1'
+const memberResetPath = publicDomain ? '/#/reset' : '/?ui-review=1#/reset'
 const recoveryQuery = new URLSearchParams(window.location.search)
-const recoveryCallback = recoveryQuery.get('reviewer-recovery') === '1' || (
-  recoveryQuery.has('code') && localStorage.getItem(recoveryStorageKey) !== null
-)
+const memberRecoveryCallback = (publicDomain || recoveryQuery.get('ui-review') === '1') && recoveryQuery.get('account-recovery') === '1'
+const memberRecoveryCode = memberRecoveryCallback ? recoveryQuery.get('code') : null
+const recoveryCallback = !memberRecoveryCallback && (recoveryQuery.get('reviewer-recovery') === '1' || (
+  recoveryQuery.has('code') && localStorage.getItem(reviewerRecoveryKey) !== null
+))
 const recoveryCode = recoveryCallback ? recoveryQuery.get('code') : null
 
-export function ReviewerRecovery({ reset }: { reset: boolean }) {
+export function ReviewerRecovery({ reset, member = false }: { reset: boolean; member?: boolean }) {
+  const recoveryStorageKey = member ? memberRecoveryKey : reviewerRecoveryKey
+  const recoveryPage = window.location.origin + (member ? memberRecoveryPath : '/?reviewer-recovery=1')
+  const code = member ? memberRecoveryCode : recoveryCode
+  const resetPath = member ? memberResetPath : '/#reviewer-reset'
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [complete, setComplete] = useState(false)
@@ -427,7 +474,7 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
           email: String(form.get('email')).trim(), code_challenge: challenge, code_challenge_method: 's256',
         }))
         localStorage.setItem(recoveryStorageKey, JSON.stringify({ verifier, expires: Date.now() + 30 * 60 * 1000 }))
-        setMessage('If a reviewer account exists, a reset link will arrive by email. Open it in this browser.')
+        setMessage(member ? 'If the email is registered, a reset link will arrive. Open it in this browser.' : 'If a reviewer account exists, a reset link will arrive by email. Open it in this browser.')
         setComplete(true)
         return
       }
@@ -440,18 +487,18 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
       let accessToken = recoveryToken
       if (!accessToken) {
         const pending = JSON.parse(localStorage.getItem(recoveryStorageKey) ?? 'null')
-        if (!recoveryCode || typeof pending?.verifier !== 'string' || pending.expires <= Date.now()) {
+        if (!code || typeof pending?.verifier !== 'string' || pending.expires <= Date.now()) {
           setRetry(true)
           setMessage('This link is unavailable or was opened in a different browser. Request a new reset link.')
           return
         }
         const session = await request('/auth/v1/token?grant_type=pkce', JSON.stringify({
-          auth_code: recoveryCode, code_verifier: pending.verifier,
+          auth_code: code, code_verifier: pending.verifier,
         }))
         accessToken = session.access_token
         setRecoveryToken(accessToken)
         localStorage.removeItem(recoveryStorageKey)
-        window.history.replaceState(null, '', '/#reviewer-reset')
+        window.history.replaceState(null, '', resetPath)
       }
       await request('/auth/v1/user', JSON.stringify({ password }), accessToken, 'PUT')
       await fetch(endpoint + '/auth/v1/logout?scope=global', {
@@ -480,15 +527,16 @@ export function ReviewerRecovery({ reset }: { reset: boolean }) {
       {reset ? <>
         <label>New password<input name="password" type="password" minLength={8} autoComplete="new-password" required /></label>
         <label>Confirm new password<input name="confirm" type="password" minLength={8} autoComplete="new-password" required /></label>
-      </> : <label>Reviewer email<input name="email" type="email" autoComplete="email" required /></label>}
+      </> : <label>{member ? 'Verified school email' : 'Reviewer email'}<input name="email" type="email" autoComplete="email" required /></label>}
       <button className="public-button" disabled={busy}>{reset ? 'Update password' : 'Send reset link'}</button>
     </form>}
-    {reset && !complete && <a href="/#reviewer-forgot">Request a new reset link</a>}
-    <a href="/#platform-review">Back to Platform Review</a>
+    {reset && !complete && <a href={member ? '#/recovery' : '/#reviewer-forgot'}>Request a new reset link</a>}
+    <a href={member ? '#/account-sign-in' : '/#platform-review'}>{member ? 'Back to sign in' : 'Back to Platform Review'}</a>
   </div>
 }
 
-if (recoveryCallback) window.history.replaceState(null, '', '/#reviewer-reset')
+if (memberRecoveryCallback) window.history.replaceState(null, '', memberResetPath)
+else if (recoveryCallback) window.history.replaceState(null, '', '/#reviewer-reset')
 else if (recoveryQuery.get('enrollment-confirmed') === '1') {
   window.history.replaceState(null, '', '/#enrollment')
 }
@@ -496,9 +544,12 @@ else if (recoveryQuery.get('enrollment-confirmed') === '1') {
 const invitationCallback = new URLSearchParams(window.location.search).get('staff-invite') === '1'
 const invitationFragment = invitationCallback ? new URLSearchParams(window.location.hash.slice(1)) : null
 let invitationToken = invitationFragment?.get('type') === 'invite' ? invitationFragment.get('access_token') : null
-if (invitationCallback) window.history.replaceState(null, '', '/#staff-invite')
+if (invitationCallback) {
+  const redesigned = window.location.origin === redesignPreviewOrigin || recoveryQuery.get('ui-review') === '1'
+  window.history.replaceState(null, '', redesigned ? '/?ui-review=1#/staff-invite' : '/#staff-invite')
+}
 
-export function StaffInvitation() {
+export function StaffInvitation({ activationHref = '#enrollment' }: { activationHref?: string }) {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [complete, setComplete] = useState(false)
@@ -535,7 +586,7 @@ export function StaffInvitation() {
       <button className="public-button" disabled={busy}>Save password</button>
     </form> : <>
       {!complete && <p>Open the complete invitation link from your email to set your password.</p>}
-      <a href="#enrollment">Continue to institution activation</a>
+      <a href={activationHref}>Continue to institution activation</a>
     </>}
   </div>
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Badge, Icon } from './redesign/components'
 import type { FormEvent } from 'react'
 
 type Entry = { full_name: string; email: string; matric?: string; role: string; unit_id?: string }
@@ -83,17 +84,20 @@ function csvPreview(source: string): { entries: Entry[]; errors: string[] } {
   return { entries, errors }
 }
 
-export function InstitutionManager({ load, change }: {
+export function InstitutionManager({ load, change, directory, fixedSection }: {
+  directory?: 'students' | 'staff'
+  fixedSection?: 'units' | 'categories'
   load: () => Promise<Workspace>
   change: (action: string, form: FormData) => Promise<unknown>
 }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null)
   const [busy, setBusy] = useState(true)
   const [message, setMessage] = useState('')
-  const [section, setSection] = useState<Section | null>(null)
+  const [selectedSection, setSection] = useState<Section | null>(null)
+  const section = fixedSection ?? selectedSection
   const heading = useRef<HTMLHeadingElement>(null)
   const openSection = useRef<HTMLButtonElement | null>(null)
-  const [role, setRole] = useState('student')
+  const [role, setRole] = useState(directory === 'staff' ? 'officer' : 'student')
   const [preview, setPreview] = useState<ReturnType<typeof csvPreview> | null>(null)
 
   useEffect(() => {
@@ -168,13 +172,24 @@ export function InstitutionManager({ load, change }: {
   }
 
   const currentSection = sections.find(item => item.id === section)
+  const enrollments = workspace?.enrollments.filter(item => !directory || (directory === 'students' ? item.role === 'student' : item.role !== 'student')) ?? []
+  const directoryTitle = directory === 'students' ? 'Students' : 'Staff & permissions'
 
   return <section className="institution-manager" aria-label="Institution management">
-    {!section && <h2>Manage institution accounts</h2>}
+    {!section && <h2>{directory ? directoryTitle : "Manage institution accounts"}</h2>}
     {busy && !workspace && <p role="status">Loading institution records…</p>}
     {message && <p className="public-state" role="status">{message}</p>}
     {workspace && <>
-      {!section && <div className="management-grid">
+      {!section && directory && <>
+        <div className="sr-inline">
+          <button type="button" className="sr-button sr-primary" onClick={event => { openSection.current = event.currentTarget; setSection('add'); setMessage('') }}>
+            <Icon name="plus" size={17} />{directory === 'students' ? 'Add student' : 'Add staff'}
+          </button>
+          {directory === 'students' && <button type="button" className="sr-button sr-secondary" onClick={event => { openSection.current = event.currentTarget; setSection('import'); setMessage('') }}>Import CSV</button>}
+          {directory === 'staff' && workspace.role === 'first_admin' && <button type="button" className="sr-button sr-secondary" onClick={event => { openSection.current = event.currentTarget; setSection('permissions'); setMessage('') }}>Admin permissions</button>}
+        </div>
+      </>}
+      {!section && !directory && <div className="management-grid">
         {sections.filter(item => item.id !== 'permissions' || workspace.role === 'first_admin').map(item => (
           <button type="button" className="management-card" key={item.id}
             onClick={event => {
@@ -192,14 +207,16 @@ export function InstitutionManager({ load, change }: {
           </button>
         ))}
       </div>}
-      {currentSection && <div className="management-panel">
-        <button type="button" className="link management-back" disabled={busy} onClick={closeSection}>← Back to management</button>
-        <h2 tabIndex={-1} ref={heading}>{currentSection.title}</h2>
+      {(currentSection || (directory && !section)) && <div className="management-panel">
+        {currentSection && <>
+          {!fixedSection && <button type="button" className="link management-back" disabled={busy} onClick={closeSection}>{directory ? 'Back to directory' : '← Back to management'}</button>}
+          <h2 tabIndex={-1} ref={heading}>{directory && section === 'add' ? (directory === 'students' ? 'Add student' : 'Add staff') : currentSection.title}</h2>
+        </>}
         {section === 'add' && <form onSubmit={submitProvision}>
-        <label>Role<select value={role} onChange={event => setRole(event.target.value)}>
-          <option value="student">Student</option><option value="officer">Complaints Officer</option>
+        {directory !== 'students' && <label>Role<select value={role} onChange={event => setRole(event.target.value)}>
+          {!directory && <option value="student">Student</option>}<option value="officer">Complaints Officer</option>
           {workspace.role === 'first_admin' && <option value="admin">Institution Admin</option>}
-        </select></label>
+        </select></label>}
         <label>Full name<input name="full_name" minLength={2} maxLength={160} required /></label>
         <label>Email<input name="email" type="email" maxLength={254} required /></label>
         {role === 'student' && <label>Matric number<input name="matric" maxLength={80} required /></label>}
@@ -229,12 +246,12 @@ export function InstitutionManager({ load, change }: {
           onClick={() => provision(preview.entries, () => setPreview(null))}>Import students</button>
       </>}
       </>}
-      {section === 'enrollments' && <>
-      {workspace.enrollments.length === 0 && <p className="muted">No enrollments yet.</p>}
-      <ul>{workspace.enrollments.map(item => {
+      {(section === 'enrollments' || (directory && !section)) && <>
+      {enrollments.length === 0 && <p className="muted">No enrollments yet.</p>}
+      <ul>{enrollments.map(item => {
         const expired = new Date(item.expires_at).getTime() <= Date.now()
         return <li className="application-entry" key={item.id}>
-          <strong>{item.full_name}</strong> · {item.email} · {item.role} · {item.activated_at ? 'Active' : expired ? 'Expired' : 'Awaiting activation'}
+          <strong>{item.full_name}</strong> · {item.email} · {item.role} · <Badge status={item.activated_at ? 'Active' : expired ? 'Expired' : 'Awaiting activation'} />
           {!item.activated_at && (item.role !== 'admin' || workspace.role === 'first_admin') && <details>
             <summary>Manage pending enrollment</summary>
             <form key={item.email + item.full_name} onSubmit={event => submit('update-enrollment', event)}>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import type { FormEvent } from 'react'
 import { PublicSite } from './PublicSite'
 import './styles.css'
+import { DesignApp } from './redesign/App'
 
 type Role = 'Student' | 'Institution Admin' | 'Officer'
 type Screen = 'Dashboard' | 'Complaints' | 'New complaint' | 'Details'
@@ -168,4 +169,6 @@ function App() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('SmartResolve mount point is missing')
-createRoot(root).render(<StrictMode><PublicSite preview={<App />} /></StrictMode>)
+const reviewMode = new URLSearchParams(window.location.search).get('ui-review') === '1'
+const production = window.location.origin === 'https://smart-resolve-omega.vercel.app'
+createRoot(root).render(<StrictMode>{production || reviewMode ? <DesignApp reviewMode={reviewMode} /> : <PublicSite preview={<App />} />}</StrictMode>)

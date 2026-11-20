@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="760" viewBox="0 0 640 760">
+  <title>Sample Westfield Polytechnic authorization letter</title>
+  <rect width="640" height="760" fill="#fff"/>
+  <path fill="#075e42" d="M0 0h640v140H0z"/>
+  <g font-family="sans-serif">
+    <text x="42" y="60" font-size="29" font-weight="bold" fill="#fff">Westfield Polytechnic</text>
+    <text x="42" y="105" font-size="19" fill="#fff">DEMONSTRATION DOCUMENT</text>
+    <g fill="#172b23">
+      <text x="42" y="225" font-size="29" font-weight="bold">Letter of authorization</text>
+      <text x="42" y="276" font-size="19">Application reference APP-021</text>
+      <text x="42" y="326" font-size="19">The acting registrar authorizes the applicant to</text>
+      <text x="42" y="357" font-size="19">represent the institution in this sample application.</text>
+      <text x="42" y="432" font-size="19">Acting Registrar</text>
+    </g>
+    <text x="42" y="699" font-size="17" fill="#52645d">Fictional example for SmartResolve UI review.</text>
+  </g>
+</svg>

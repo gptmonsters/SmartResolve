@@ -1,0 +1,43 @@
+name: Phase A UI review
+on:
+  pull_request:
+    paths:
+      - 'src/main.tsx'
+      - 'src/redesign/**'
+      - '.github/workflows/ui-redesign.yml'
+      - 'scripts/check-ui-redesign.mjs'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint && npm run typecheck && npm run build
+        env:
+          VITE_SUPABASE_URL: https://tpwcopgahxfmrjohdifi.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_QNVPMIFosy2U0oWipIqNoA_poRh51CR
+      - run: npm install --prefix "$RUNNER_TEMP/smartresolve-browser" --no-audit --no-fund playwright@1.57.0 axe-core@4.10.3
+      - run: '"$RUNNER_TEMP/smartresolve-browser/node_modules/.bin/playwright" install chromium'
+      - run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/smartresolve-preview.log 2>&1 &
+          for attempt in {1..25}; do
+            if curl -fsS http://127.0.0.1:4173 > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/check-ui-redesign.mjs
+      - name: Check existing public and account routes
+        env:
+          CHECK_URL: http://127.0.0.1:4173
+        run: node scripts/check-web-deployment.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smartresolve-ui-screenshots
+          path: artifacts/ui
