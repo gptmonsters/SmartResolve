@@ -18,10 +18,10 @@ export function InstitutionWorkspace({ load, change, session, themeControl }: Pi
   return <AdministrationShell title="Institution Admin" context="Institution workspace" pages={pages} page={page} navigate={setPage}
     themeControl={themeControl} session={session} openNavigationLabel="Open institution navigation">
     {page === 'overview' ? <section className="sr-hero">
-      <div className="sr-hero-content"><span>WORKSPACE OVERVIEW</span><h2>Institution overview</h2><p>Manage students, staff and activation records.</p>
+      <div className="sr-hero-content"><span>WORKSPACE OVERVIEW</span><h1>Institution overview</h1><p>Manage students, staff and activation records.</p>
       <button className="sr-button sr-hero-button" type="button" onClick={() => setPage('students')}>Open student directory<Icon name="arrow" size={18} /></button></div>
       <div className="sr-hero-art" aria-hidden="true"><div /><div /><div /></div>
-    </section> : <div className="sr-page-heading"><div><h2>{screen?.title}</h2><p>{screen?.summary}</p></div></div>}
+    </section> : <div className="sr-page-heading"><div><h1>{screen?.title}</h1><p>{screen?.summary}</p></div></div>}
     {page === 'students' || page === 'staff' || page === 'management'
       ? <div className="sr-panel sr-section"><InstitutionManager key={page} load={load} change={change} directory={page === 'management' ? undefined : page} /></div>
       : page !== 'overview' && <section className="sr-panel sr-section"><Empty title="No connected view yet" text="Open All management tools to use the institution tools currently available." /></section>}
