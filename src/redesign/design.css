@@ -123,9 +123,7 @@
 .sr-breadcrumb strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-breadcrumb span { color: var(--subtle); white-space: nowrap; }
 .sr-theme { display: flex; align-items: center; gap: 5px; color: var(--subtle); }
-.sr-theme select, .sr-workspace-picker select { font-size: .76rem; padding: .4rem .35rem; }
-.sr-workspace-picker { min-width: 0; }
-.sr-workspace-picker select { max-width: 135px; }
+.sr-theme select { font-size: .76rem; padding: .4rem .35rem; }
 .sr-profile-menu { position: relative; }
 .sr-profile-menu summary { list-style: none; cursor: pointer; }
 .sr-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--brand-text); background: var(--tint); font-size: .74rem; font-weight: 760; }
@@ -313,7 +311,6 @@
 @media (max-width: 420px) {
   .sr-choice-grid { grid-template-columns: 1fr; }
   .sr-form-grid { grid-template-columns: 1fr; }
-  .sr-workspace-picker select { max-width: 122px; }
   .sr-theme svg { display: none; }
   .sr-bar-column small { font-size: .63rem; }
 }
