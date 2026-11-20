@@ -361,3 +361,36 @@
 .sr .institution-manager :is(.management-panel summary, .management-card-arrow, .link) { color: var(--brand-text); }
 .sr .institution-manager .public-button { background: var(--brand); }
 .sr .institution-manager .public-button:hover { background: var(--brand-hover); }
+
+/* Connected forms share the same field layout as the redesigned forms. */
+.sr :is(.application-flow, .institution-manager) form {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+.sr :is(.application-flow, .institution-manager) label:has(> :is(input:not([type='radio'], [type='checkbox'], [type='hidden']), select, textarea)) {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-weight: 650;
+}
+.sr :is(.application-flow, .institution-manager, .sr-form) label > :is(input:not([type='radio'], [type='checkbox'], [type='hidden']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.sr :is(.application-flow, .institution-manager) form > .public-button {
+  justify-self: start;
+  max-width: 100%;
+}
+.sr .institution-manager :is(.management-panel, details, ul) { min-width: 0; }
+.sr .institution-manager :is(li, summary) { overflow-wrap: anywhere; }
+.sr .management-panel form + form { margin-top: 8px; }
+@media (max-width: 650px) {
+  .sr .institution-manager .management-panel { padding: 12px; }
+  .sr :is(.application-flow, .institution-manager) form > .public-button { width: 100%; }
+}
+
+.sr .application-flow .sr-choice { display: flex; }
+.sr .application-flow .sr-choice input { width: auto; flex: 0 0 auto; }
